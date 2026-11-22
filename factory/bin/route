@@ -4,8 +4,9 @@
 Usage: route <job-id>
 
 Reads `risk` and `surfaces` from intake.md (through job.json), looks them up in
-config.json's `routing` and `surface_reviewers` tables, and records the result
-in job.json with `job agents`. Prints the agent set.
+config.json's `routing` and `surface_reviewers` tables, asks factory/bin/pick-skill
+for one specialist skill beside factory-mode, and records both in job.json with
+`job agents`. Prints the agent set.
 """
 
 import json
@@ -20,6 +21,25 @@ CONFIG = json.loads((FACTORY / "config.json").read_text())
 def die(msg):
     print(f"route: {msg}", file=sys.stderr)
     sys.exit(1)
+
+
+def picked_skill(job):
+    """One specialist skill for this job. factory-mode stays the base."""
+    intake = job.get("intake") or {}
+    parts = [
+        job.get("title") or "",
+        intake.get("risk") or "",
+        " ".join(intake.get("surfaces") or []),
+    ]
+    task = " ".join(part for part in parts if part).strip() or "factory job"
+    res = subprocess.run(
+        [sys.executable, str(FACTORY / "bin" / "pick-skill"), "--json", "--step", "route", task],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        die(res.stderr.strip() or "pick-skill failed")
+    return json.loads(res.stdout)
 
 
 def main(argv):
@@ -40,11 +60,13 @@ def main(argv):
         if extra is None:
             die(f"surface {surface!r} isn't in config.json surface_reviewers ({', '.join(CONFIG['surface_reviewers'])})")
         reviewers.update(extra)
-    agents = {"reviewers": reviewers}
+    skill = picked_skill(job)
+    agents = {"reviewers": reviewers, "skill": skill}
     res = subprocess.run([job_bin, "agents", job_id, json.dumps(agents)], capture_output=True, text=True)
     if res.returncode != 0:
         die(res.stderr.strip())
-    print(f"{job_id}: reviewers " + ", ".join(f"{k} {v}" for k, v in reviewers.items()))
+    print(f"{job_id}: reviewers " + ", ".join(f"{k} {v}" for k, v in reviewers.items())
+          + f"; skill {skill['base']}+{skill['selected']}")
 
 
 if __name__ == "__main__":

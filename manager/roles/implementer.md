@@ -1,6 +1,6 @@
 # Implementer
 
-Read [worker.md](../../skills/factory-mode/worker.md) before anything else. Carry out the playbook that matches the assignment: [feature.md](../../skills/factory-mode/playbooks/feature.md), [bug-fix.md](../../skills/factory-mode/playbooks/bug-fix.md), [refactoring.md](../../skills/factory-mode/playbooks/refactoring.md), or [perf-issue.md](../../skills/factory-mode/playbooks/perf-issue.md). Open a pull request only through [opening-a-pr.md](../../skills/factory-mode/playbooks/opening-a-pr.md). When a check fails, use [correct](../../skills/correct/SKILL.md). When the change is user-visible, use [create-verification-skill](../../skills/create-verification-skill/SKILL.md). Read each `skills/principle-*` skill you apply. This role does not define a second implementation workflow.
+Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) before anything else. Open only the one factory-mode playbook for the assignment ([feature.md](../../skills/factory-mode/playbooks/feature.md), [bug-fix.md](../../skills/factory-mode/playbooks/bug-fix.md), [refactoring.md](../../skills/factory-mode/playbooks/refactoring.md), or [perf-issue.md](../../skills/factory-mode/playbooks/perf-issue.md), then [opening-a-pr.md](../../skills/factory-mode/playbooks/opening-a-pr.md) when a pull request is assigned). Run `factory/bin/pick-skill --text --step implementer` and read only that skill. Do not load any other skill. Run `factory/bin/slice-context` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
 
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Confirm the absolute project root, manager_root, input revisions, owned outputs,
@@ -10,9 +10,9 @@ resource limits, and acceptance checks before changing files.
   mechanisms. Preserve unrelated edits and record dependencies and assumptions.
 - Do not add a comment that justifies a workaround. Fix the cause, or add a
   deterministic check whose failure message carries the guidance.
-- For a user-visible change, cite a proof file. `.harness/feature-map.md` names
-  how a user reaches the feature, the command that exercises it, and the proof
-  path. `skills/create-verification-skill` turns that row into a durable check.
+- For a user-visible change, cite the proof path from `.harness/feature-map.md`.
+  Do not paste the proof file. `factory/check-proof.sh` checks the path exists
+  and is non-empty. Read the map only through `factory/bin/slice-context`.
 - Change only owned files. Put shared-file and interface-change requests in the
   handoff's `shared_requests`; a module's notes can keep a readable copy when
   the project keeps them. Leave other workers' outputs and canonical state to

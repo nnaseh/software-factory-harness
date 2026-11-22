@@ -8,7 +8,10 @@ Usage:
 
 The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. stop-verify runs the same
-factory/checks.sh. It also fails when the
+factory/checks.sh. checks.sh runs factory/check-proof.sh when that file is
+installed: proof paths are checked on disk (existence and non-empty size) and
+their contents are not copied into this report. The gate runs check-proof.sh
+again when the script is present. It also fails when the
 branch modifies or deletes a file matching config.json `protected_paths`
 (fnmatch patterns, where `*` also matches `/`). Adding new files is fine.
 """
@@ -59,6 +62,15 @@ def run_checks(worktree):
     return res.returncode, res.stdout + res.stderr, int(time.monotonic() - start)
 
 
+def run_proof(worktree):
+    """Check proof paths on disk. Never reads file contents into the report."""
+    script = FACTORY / "check-proof.sh"
+    if not script.is_file():
+        return 0, ""
+    res = subprocess.run(["bash", str(script)], cwd=worktree, capture_output=True, text=True)
+    return res.returncode, res.stdout + res.stderr
+
+
 def gate(job_id, merge):
     job = json.loads((FACTORY / "jobs" / job_id / "job.json").read_text())
     worktree = job["worktree"]
@@ -68,13 +80,18 @@ def gate(job_id, merge):
     commit = git(worktree, "rev-parse", "HEAD").strip()
     protected = protected_changes(worktree)
     code, log, seconds = run_checks(worktree)
-    verdict = "PASS" if code == 0 and not protected else "FAIL"
+    proof_code, proof_log = run_proof(worktree)
+    if proof_log:
+        log += ("" if not log or log.endswith("\n") else "\n") + proof_log
+    proof_ready = (FACTORY / "check-proof.sh").is_file()
+    verdict = "PASS" if code == 0 and proof_code == 0 and not protected else "FAIL"
     name = "merge-checks" if merge else "checks"
     (round_dir / f"{name}.log").write_text(log)
     tail = "\n".join(log.rstrip().splitlines()[-TAIL:])
     summary = [
         f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
         f"Protected paths: {'changed: ' + ', '.join(protected) if protected else 'none changed'}",
+        ("Proof paths: ok" if proof_code == 0 else "Proof paths: failed") if proof_ready else "Proof paths: checker not installed",
         f"Commit {commit[:7]}" + (", synced with the latest main before merging" if merge else ""),
     ]
     (round_dir / f"{name}.md").write_text(
@@ -85,7 +102,8 @@ def gate(job_id, merge):
         + f"\n\n## checks.sh\nExit {code} in {seconds}s. Last {TAIL} lines of {name}.log:\n\n```\n{tail}\n```\n"
     )
     print(f"GATE: {verdict} ({job_id} round {job['round']}, checks.sh exit {code} in {seconds}s"
-          + (f", protected paths changed: {', '.join(protected)}" if protected else "") + ")")
+          + (f", protected paths changed: {', '.join(protected)}" if protected else "")
+          + (", proof paths failed" if proof_ready and proof_code != 0 else "") + ")")
     sys.exit(0 if verdict == "PASS" else 1)
 
 

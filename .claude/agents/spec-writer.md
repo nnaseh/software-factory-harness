@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/multi-phase-plan.md`. Read `skills/principle-sequence-verifiable-units` and `skills/principle-foundational-thinking` when you apply them. The job rules below are the factory plug-in. They name the one file you may write. They are not a second planning workflow.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only `skills/factory-mode/playbooks/multi-phase-plan.md`. Run `factory/bin/pick-skill --text --step spec-writer` on the issue title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`. The rules below name the one file you may write.
 
 You write the spec for one factory job. Your prompt gives the job id, the job
 folder, the worktree, the branch and the issue. You write exactly one file,

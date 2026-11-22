@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Pick one specialist skill to load beside factory-mode.
+
+Scans skills/*/SKILL.md frontmatter (name and description) and prints one
+choice. No network and no model calls.
+
+Usage:
+  pick-skill [--json|--text] [--step NAME] [--labels a,b] [--skills-dir DIR] [task...]
+
+Default output is one JSON object:
+  {"base":"factory-mode","selected":"<skill>","path":"skills/<skill>/SKILL.md","reason":"..."}
+
+--text prints four lines: base, selected, path, reason.
+factory-mode, factory-setup, and factory-help are not the task skill unless
+the task names that skill.
+"""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+META = ("factory-mode", "factory-setup", "factory-help")
+STOP = {
+    "a", "an", "the", "of", "to", "for", "and", "or", "when", "use", "with",
+    "this", "that", "from", "into", "your", "you", "it", "is", "be", "on",
+    "in", "by", "as", "at", "not", "no", "do", "if", "its", "any", "only",
+    "before", "after", "than", "then", "each", "per", "via", "over", "under",
+}
+
+# High-weight phrases win over description overlap. Max one weight per skill.
+SIGNALS = (
+    ("tdd", 200, (
+        r"\btdd\b", r"test-first", r"test first", r"failing test",
+        r"\bbugfix\b", r"bug fix", r"regression test", r"\bbug\b",
+    )),
+    ("blast-radius", 200, (
+        r"blast[- ]radius", r"diff risk", r"what could this break",
+        r"\bdiff\b.*\brisk\b", r"\brisk\b.*\bdiff\b",
+    )),
+    ("create-verification-skill", 200, (
+        r"runtime proof", r"\bproof file\b", r"create-verification-skill",
+        r"user-visible proof", r"verification skill",
+    )),
+    ("interrogate", 200, (
+        r"\binterrogate\b", r"adversarial", r"stress[- ]test", r"tear this apart",
+    )),
+    ("architect", 200, (
+        r"\barchitect\b", r"module boundar", r"api boundar",
+        r"module and api", r"module/api",
+    )),
+    ("typescript-best-practices", 200, (
+        r"\.tsx?\b", r"\btypescript\b",
+    )),
+    ("correct", 200, (
+        r"repeated mistake", r"keeps repeating", r"/correct\b", r"same mistake",
+    )),
+)
+
+STEP_DEFAULTS = {
+    "intake": "principle-attack-the-premise",
+    "spec-writer": "architect",
+    "builder": "tdd",
+    "reviewer-code": "blast-radius",
+    "reviewer-security": "principle-boundary-discipline",
+    "reviewer-ui": "principle-experience-first",
+    "reviewer-ux": "principle-experience-first",
+    "approver": "principle-prove-it-works",
+    "explorer": "principle-attack-the-premise",
+    "implementer": "tdd",
+    "reviewer": "blast-radius",
+    "route": "figure-it-out",
+}
+
+
+def die(msg):
+    print(f"pick-skill: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def frontmatter(text):
+    if not text.startswith("---\n"):
+        return {}
+    end = text.find("\n---\n", 4)
+    if end < 0:
+        return {}
+    data = {}
+    lines = text[4:end].splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip() or line[:1] in " \t":
+            i += 1
+            continue
+        if ":" not in line:
+            i += 1
+            continue
+        key, val = line.split(":", 1)
+        val = val.strip()
+        if val in {">", ">-", "|", "|-"}:
+            i += 1
+            parts = []
+            while i < len(lines) and (not lines[i].strip() or lines[i][:1] in " \t"):
+                parts.append(lines[i].strip())
+                i += 1
+            data[key.strip()] = " ".join(part for part in parts if part)
+            continue
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        data[key.strip()] = val
+        i += 1
+    return data
+
+
+def load_skills(skills_dir):
+    found = []
+    for path in sorted(skills_dir.glob("*/SKILL.md")):
+        data = frontmatter(path.read_text(encoding="utf-8"))
+        name = (data.get("name") or path.parent.name).strip()
+        description = (data.get("description") or "").strip()
+        found.append({"name": name, "description": description, "folder": path.parent.name})
+    if not found:
+        die(f"no skills in {skills_dir}")
+    return found
+
+
+def asked(name, query):
+    q = query.lower()
+    if name in q or f"/{name}" in q:
+        return True
+    return name.replace("-", " ") in q
+
+
+def tokens(text):
+    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOP and len(t) > 1]
+
+
+def signal_weight(name, query):
+    best = 0
+    why = ""
+    for skill, weight, patterns in SIGNALS:
+        if skill != name:
+            continue
+        for pattern in patterns:
+            match = re.search(pattern, query, re.IGNORECASE | re.DOTALL)
+            if match and weight > best:
+                best = weight
+                why = match.group(0)
+    return best, why
+
+
+def score_skill(skill, query, step):
+    name = skill["name"]
+    description = skill["description"]
+    desc_tokens = set(tokens(description))
+    desc_text = description.lower()
+    overlap = []
+    points = 0
+    for token in tokens(query):
+        if token in desc_tokens or token in set(tokens(name)):
+            points += 4
+            overlap.append(token)
+    q_tokens = tokens(query)
+    for left, right in zip(q_tokens, q_tokens[1:]):
+        phrase = f"{left} {right}"
+        if phrase in desc_text:
+            points += 10
+            overlap.append(phrase)
+    if re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", query.lower()):
+        points += 50
+        overlap.append(name)
+    weight, why = signal_weight(name, query)
+    points += weight
+    step_boost = 0
+    default = STEP_DEFAULTS.get(step or "", "")
+    if default == name:
+        step_boost = 30
+        points += step_boost
+    if weight:
+        reason = f"task phrase {why!r} matches {name}"
+    elif step_boost and points == step_boost:
+        reason = f"step {step} defaults to {name}"
+    elif overlap:
+        shown = ", ".join(overlap[:4])
+        reason = f"frontmatter overlap on {shown}"
+    else:
+        reason = f"fallback {name}"
+    return points, weight, step_boost, reason
+
+
+def choose(skills, query, step):
+    ranked = []
+    for skill in skills:
+        if skill["name"] in META and not asked(skill["name"], query):
+            continue
+        points, weight, step_boost, reason = score_skill(skill, query, step)
+        ranked.append((points, weight, step_boost, skill, reason))
+    if not ranked:
+        die("no eligible skill")
+    if all(item[0] == 0 for item in ranked):
+        fallback_name = STEP_DEFAULTS.get(step or "", "") or "figure-it-out"
+        for index, item in enumerate(ranked):
+            if item[3]["name"] == fallback_name:
+                skill = item[3]
+                ranked[index] = (1, 0, 0, skill, f"no frontmatter overlap; fallback {skill['name']}")
+                break
+    ranked.sort(key=lambda item: (-item[0], -item[1], -item[2], len(item[3]["name"]), item[3]["name"]))
+    points, _weight, _boost, skill, reason = ranked[0]
+    if points <= 0:
+        die("could not select a skill")
+    return skill, reason
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="pick-skill", add_help=True)
+    parser.add_argument("--json", action="store_true", help="print one JSON object (default)")
+    parser.add_argument("--text", action="store_true", help="print four plain lines")
+    parser.add_argument("--step", default="", help="pipeline step name")
+    parser.add_argument("--labels", default="", help="comma-separated issue labels")
+    parser.add_argument("--skills-dir", default="", help="override skills directory")
+    parser.add_argument("task", nargs="*", help="task description")
+    args = parser.parse_args(argv)
+    if args.json and args.text:
+        die("pass only one of --json or --text")
+    skills_dir = Path(args.skills_dir) if args.skills_dir else ROOT / "skills"
+    if not skills_dir.is_dir():
+        die(f"missing skills dir {skills_dir}")
+    query = " ".join(args.task).strip()
+    if args.labels.strip():
+        query = (query + " " + " ".join(part.strip() for part in args.labels.split(",") if part.strip())).strip()
+    if args.step.strip():
+        query = (query + " " + args.step.strip()).strip()
+    if not query:
+        die("usage: pick-skill [--json|--text] [--step NAME] [--labels a,b] [task...]")
+    skill, reason = choose(load_skills(skills_dir), query, args.step.strip())
+    payload = {
+        "base": "factory-mode",
+        "selected": skill["name"],
+        "path": f"skills/{skill['folder']}/SKILL.md",
+        "reason": reason,
+    }
+    if args.text:
+        print(f"base: {payload['base']}")
+        print(f"selected: {payload['selected']}")
+        print(f"path: {payload['path']}")
+        print(f"reason: {payload['reason']}")
+    else:
+        print(json.dumps(payload, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Print one issue's slice of findings.log and feature-map.md.
+
+Usage:
+  slice-context --issue ID [--query TEXT] [--findings PATH] [--map PATH] [--max-lines N]
+
+The output is the matching lines and feature sections only, capped by
+--max-lines (default 40) per file. It does not print unrelated issues.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def die(msg):
+    print(f"slice-context: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def term_hits(text, term):
+    term = term.strip()
+    if not term:
+        return False
+    if re.fullmatch(r"#?\d+", term):
+        number = term[1:] if term.startswith("#") else term
+        return re.search(rf"(?<!\d)#?{re.escape(number)}(?!\d)", text) is not None
+    return term.lower() in text.lower()
+
+
+def hits(text, terms):
+    return any(term_hits(text, term) for term in terms)
+
+
+def finding_lines(path, terms):
+    if not path.is_file():
+        return []
+    matched = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        if hits(line, terms):
+            matched.append(line)
+    return matched
+
+
+def feature_sections(path, terms):
+    if not path.is_file():
+        return []
+    sections = []
+    current = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            if current:
+                sections.append(current)
+            current = [line]
+        elif current is not None:
+            current.append(line)
+    if current:
+        sections.append(current)
+    return [section for section in sections if hits("\n".join(section), terms)]
+
+
+def cap(lines, limit):
+    if len(lines) <= limit:
+        return lines, False
+    return lines[:limit], True
+
+
+def emit(title, lines, limit):
+    print(f"## {title}")
+    if not lines:
+        print("(none)")
+        return
+    shown, truncated = cap(lines, limit)
+    for line in shown:
+        print(line)
+    if truncated:
+        print("# truncated")
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="slice-context")
+    parser.add_argument("--issue", default="", help="issue id, with or without #")
+    parser.add_argument("--query", default="", help="feature name or proof path")
+    parser.add_argument("--findings", default="", help="findings.log path")
+    parser.add_argument("--map", default="", help="feature-map.md path")
+    parser.add_argument("--max-lines", type=int, default=40, help="cap per file")
+    args = parser.parse_args(argv)
+    terms = [part for part in (args.issue.strip(), args.query.strip()) if part]
+    if not terms:
+        die("usage: slice-context --issue ID | --query TEXT [--findings PATH] [--map PATH] [--max-lines N]")
+    if args.max_lines < 1:
+        die("--max-lines must be at least 1")
+    findings = Path(args.findings) if args.findings else ROOT / ".harness" / "findings.log"
+    feature_map = Path(args.map) if args.map else ROOT / ".harness" / "feature-map.md"
+    print("# slice-context")
+    emit("findings.log", finding_lines(findings, terms), args.max_lines)
+    sections = feature_sections(feature_map, terms)
+    body = []
+    for index, section in enumerate(sections):
+        if index:
+            body.append("")
+        body.extend(section)
+    emit("feature-map.md", body, args.max_lines)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

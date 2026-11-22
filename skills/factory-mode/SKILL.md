@@ -8,18 +8,22 @@ color: yellow
 
 Harness: do not merge, do not push, and do not pass auto-approve flags. Cursor subagents with per-role models, Custom Modes, Bugbot, Automations, /loop, and cloud agents are skipped outside Cursor. Claude Code delegates with `--agents`. Grok runs `~/.grok/bin/grok -p "<task>" --cwd <worktree>`.
 
+## Context budget
+
+Load this file and `worker.md`. Run `factory/bin/pick-skill` and read only the one skill it names. Do not open the other skills in this tree. The principle list below is an index, not a reading list. Proof files are paths. `factory/check-proof.sh` checks them on disk. Run `factory/bin/slice-context` instead of reading `.harness/findings.log` or `.harness/feature-map.md` whole.
+
 # Factory mode
 
 Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's absolute path in every `factory-agent` prompt.
 
 ## Non-negotiables
 
-The Principles section below grounds every trigger. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose leaf SKILL.md you read this session.
+The Principles section below is an index. Do not open a principle leaf unless `factory/bin/pick-skill` selected that one skill. Cite a principle only when that selected skill is its leaf.
 
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a Task subagent or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `factory-agent`.
+- Starting any agent, whether a Task subagent or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. Keep the rest of the kickoff to the goal, the task, this file's path, and the one skill `factory/bin/pick-skill` prints. Do not attach the other skills. Tell the worker to run `factory/bin/slice-context` instead of pasting findings or the feature map, and to cite proof files by path.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
@@ -32,7 +36,7 @@ The remaining triggers live only here:
 
 ## Principles
 
-Read the leaf skill in full for any principle you apply. Each entry names when it applies. Each leaf is the **principle-<title>** skill, with the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name.
+Do not read a principle leaf unless `factory/bin/pick-skill` selected it. One selected skill per step. Each entry names when it applies. Each leaf is the **principle-<title>** skill, with the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name.
 
 **Core**
 

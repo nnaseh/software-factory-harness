@@ -13,5 +13,8 @@
   "metrics": [],
   "created_at": null,
   "method": null,
-  "limitations": []
+  "limitations": [
+    "Cite each proof file by path. Do not embed its contents. factory/check-proof.sh checks that the path exists and is non-empty."
+  ],
+  "proofs": []
 }

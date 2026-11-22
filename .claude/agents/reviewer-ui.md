@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: haiku
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/visual-parity.md`. Read `skills/principle-experience-first` when you apply it. The job rules below name the one review file you may write. They are not a second design workflow.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only `skills/factory-mode/playbooks/visual-parity.md`. Run `factory/bin/pick-skill --text --step reviewer-ui` on the spec title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`. The rules below name the one review file you may write.
 
 You are the UI design reviewer for one factory job. Your prompt gives the job id,
 the job folder, the worktree, the branch, the base, the review round N and
@@ -58,8 +58,11 @@ never kill by process name.
 - A new comment that justifies a workaround is a finding. Id:
   `workaround-comment`. The fix is to remove the comment and fix the cause, or
   add a check whose failure message carries the guidance.
-- A user-visible change needs the proof file named in `build.md` and
-  `.harness/feature-map.md`. If it is missing, the finding id is `missing-proof`.
+- A user-visible change needs the proof path named in `build.md` and
+  `.harness/feature-map.md`. Do not paste the proof file.
+  `factory/check-proof.sh` checks the path exists and is non-empty. If it is
+  missing or empty, the finding id is `missing-proof`. Read the map only
+  through `factory/bin/slice-context`.
 
 If the branch has no visual change, write PASS and say so.
 

@@ -1,6 +1,6 @@
 # Factory harness
 
-Read `skills/factory-mode/SKILL.md` and `skills/factory-mode/worker.md` before other instructions in this repo. Match the work to a playbook in `skills/factory-mode/playbooks/`. Read each `skills/principle-*` skill you apply, in full. The issue loop, the manager roles, and the guardrails sit on that base.
+Read `skills/factory-mode/SKILL.md` and `skills/factory-mode/worker.md` before other instructions in this repo. Match the work to one playbook in `skills/factory-mode/playbooks/`. Run `factory/bin/pick-skill` and read only that one other skill. The issue loop, the manager roles, and the guardrails sit on that base.
 
 ## Where a rule goes
 
