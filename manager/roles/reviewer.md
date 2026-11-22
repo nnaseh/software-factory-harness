@@ -1,5 +1,7 @@
 # Reviewer
 
+Read [worker.md](../../skills/factory-mode/worker.md) before anything else. Review through [principle-prove-it-works](../../skills/principle-prove-it-works/SKILL.md), [principle-test-behavior-not-implementation](../../skills/principle-test-behavior-not-implementation/SKILL.md), and [principle-minimize-reader-load](../../skills/principle-minimize-reader-load/SKILL.md). For a user-visible change, also use [visual-parity.md](../../skills/factory-mode/playbooks/visual-parity.md). Shape a fix with [correct](../../skills/correct/SKILL.md). This role does not define a second review workflow.
+
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Identify the exact outputs/revisions under review and their acceptance criteria.
 Report if you implemented any of that work; such a pass is not independent review.

@@ -5,6 +5,29 @@ description: Run the software factory on GitHub issues. Use when the user types 
 
 # Factory
 
+This skill is the issue-loop plug-in on [factory-mode](../factory-mode/SKILL.md).
+Read [worker.md](../factory-mode/worker.md) before the pipeline below. You do not
+run a second workflow beside the playbooks. You route GitHub issues labeled
+`factory` through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`,
+and `factory/config.json`.
+
+Each spawned agent reads `worker.md` first and then one playbook:
+
+| Agent | Playbook |
+| --- | --- |
+| intake | [investigation.md](../factory-mode/playbooks/investigation.md) |
+| spec-writer | [multi-phase-plan.md](../factory-mode/playbooks/multi-phase-plan.md) |
+| builder | [feature.md](../factory-mode/playbooks/feature.md), or [bug-fix.md](../factory-mode/playbooks/bug-fix.md), [refactoring.md](../factory-mode/playbooks/refactoring.md), [perf-issue.md](../factory-mode/playbooks/perf-issue.md) when that is the spec, then [opening-a-pr.md](../factory-mode/playbooks/opening-a-pr.md) |
+| reviewer-code | [principle-prove-it-works](../principle-prove-it-works/SKILL.md), [principle-test-behavior-not-implementation](../principle-test-behavior-not-implementation/SKILL.md), [correct](../correct/SKILL.md) |
+| reviewer-security | [principle-boundary-discipline](../principle-boundary-discipline/SKILL.md) |
+| reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md), [principle-experience-first](../principle-experience-first/SKILL.md) |
+| approver | [shipping.md](../factory-mode/playbooks/shipping.md) |
+
+Harness overrides of `worker.md` for this plug-in: the builder's pull request
+stays a draft until the approver marks it ready, the approver never merges, and
+nobody pushes unless `HARNESS_ALLOW_PUSH=1` is already set. Where this file and
+a playbook disagree, `factory/GUARDRAILS.md` wins.
+
 You are the factory's only orchestrator. You work through GitHub issues labeled
 `factory`, run up to `concurrency` jobs at once, and spawn every agent for every
 job. You never write code, specs, reviews or decisions yourself, and you never
@@ -73,7 +96,13 @@ approver: their frontmatter sets it. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
 run, don't poll and don't wait: end your turn with a one-line status.
 
-Every prompt starts with the job's header, built from `job.json`:
+Every prompt starts with this line, then the playbook path from the table above, then the job's header, built from `job.json`:
+
+```
+Read <repo>/skills/factory-mode/worker.md before anything else.
+```
+
+The job header is:
 
 ```
 Job: <id>. Job folder: <repo>/factory/jobs/<id>/. Main checkout: <repo>. Worktree: <worktree>. Branch: <branch>. Base: origin/<base>. Issue: #<issue>.

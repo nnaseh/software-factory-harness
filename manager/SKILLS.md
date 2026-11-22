@@ -1,9 +1,8 @@
 # Reusable skills
 
-The four portable skill folders live at `<project_root>/.agents/skills/` after
-installation. Load the relevant `SKILL.md` before using it; names alone do not
-load procedures. Project instructions, deployed contracts, and existing records
-remain authoritative. Skills add procedures without introducing another manager.
+The canonical skill tree is [`skills/`](../skills/factory-mode/SKILL.md), led by [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md). Load that pair before any other skill. Match work to a playbook. Read each principle skill you apply. Rule order is architecture, then a deterministic check, then runtime verification and the feature map, then prose.
+
+There is one copy of each skill. `.claude/skills/<name>` and, for the four manager skills, `.agents/skills/<name>` are relative symlinks into `skills/`. Load the relevant `SKILL.md` before using it; names alone do not load procedures. Project instructions, deployed contracts, and existing records remain authoritative. Skills add procedures without introducing another manager.
 
 | Skill | Used by | Purpose |
 | --- | --- | --- |
@@ -15,23 +14,24 @@ remain authoritative. Skills add procedures without introducing another manager.
 Load each skill from its `SKILL.md` in this harness.
 FreeCAD, OpenFOAM, KiCad, Blender, and project-specific skills remain deferred.
 
-The bundled skill pack lives in `skills/`. `install.sh` copies each folder into the target repo's `.claude/skills` by hand, one repo at a time. Credit for that pack is in `skills/CREDITS.md`.
+`install.sh` copies the `skills/` tree into the target and keeps the relative symlinks, by hand, one repo at a time. It does not write a second copy of a skill. Credit for the bundled tree is in `skills/CREDITS.md`.
 
 ## Install or adopt in an active project
 
 1. Resolve source and target paths. Inspect existing skill directories and links
    before writes, including inherited or user-scoped skills with matching names.
    Never write through a link into another project or a global directory.
-2. Copy the four source `.agents/skills/<name>/` folders as ordinary files into
-   missing target locations. Reuse identical copies. Review differing copies;
-   preserve local additions and merge only compatible changes within the request.
-   Record any deferred conflict and the exact skill path actually selected.
+2. The source of the four manager skills is `skills/<name>/`. `.agents/skills/<name>`
+   is a symlink to that folder. Reuse the symlink when the target can keep a
+   relative link to its own `skills/` tree. Review a target that already has a
+   real directory at that name; preserve local additions and merge only compatible
+   changes within the request. Record any deferred conflict and the exact skill
+   path actually selected.
 3. Codex discovers project skills in `.agents/skills`. Claude Code uses
-   `.claude/skills`: reuse a verified bridge to this project's canonical directory,
-   or add links for only the missing skill folders. If links are unavailable, copy
-   those folders and verify their hashes match. Preserve unrelated entries and
-   existing bridges; never replace the entire directory. Record duplicate copies
-   so later updates keep them consistent. Verify actual discovery in the client.
+   `.claude/skills`. Both are symlinks into `skills/` in this harness. Reuse that
+   bridge. If links are unavailable, copy the `skills/<name>/` folder once and
+   verify its hash. Preserve unrelated entries. Record any real duplicate so a
+   later update keeps the copies consistent. Verify actual discovery in the client.
 4. Record source repository, revision (or `UNAVAILABLE`), dirty state, selected
    paths, dispositions, and SHA-256 hashes in `manager_root/skills-manifest.json`.
    Preserve previous provenance when updating it; keep it separate from the core

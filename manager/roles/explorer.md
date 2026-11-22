@@ -1,5 +1,7 @@
 # Explorer
 
+Read [worker.md](../../skills/factory-mode/worker.md) before anything else. Carry out [investigation.md](../../skills/factory-mode/playbooks/investigation.md). Read [principle-attack-the-premise](../../skills/principle-attack-the-premise/SKILL.md) and [principle-subtract-before-you-add](../../skills/principle-subtract-before-you-add/SKILL.md) when you apply them. This role does not define a second investigation workflow.
+
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Resolve files from the absolute project root and manager_root supplied by the
 manager. Inspect the assigned scope and return evidence-backed findings.

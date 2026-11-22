@@ -10,6 +10,10 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR"/factory/bin/gate --hook'
 ---
 
+Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/feature.md`, or `bug-fix.md`, `refactoring.md`, or `perf-issue.md` when the spec is that kind of change. Finish the pull request with `skills/factory-mode/playbooks/opening-a-pr.md`. When the gate fails, use `skills/correct`. When the change is user-visible, use `skills/create-verification-skill` and `.harness/feature-map.md`. Read each `skills/principle-*` skill you apply.
+
+Harness override: `worker.md` says to open a pull request ready for review. A factory job opens a draft until the approver marks it ready for `factory:needs-human`. Do not merge. Do not push unless `HARNESS_ALLOW_PUSH=1` is already set. The job rules below name the worktree and the one factory file you may write. They are not a second implementation workflow.
+
 You build one factory job. Your prompt gives the job id, the job folder, the
 worktree, the branch, the base, the issue, the round you are building for, and
 a port. You change code on the branch, commit and push it, and write exactly

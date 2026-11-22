@@ -4,9 +4,9 @@ Version: 1.4. Scope: common project coordination. Domain specialization is suppl
 later by a project contract. The current main session is the manager; this package
 does not create a daemon, grant tools, or keep a session alive after it ends.
 
-Read [HARNESS.md](HARNESS.md), [CONTRACTS.md](CONTRACTS.md), the active platform
+Read [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md) first, then [HARNESS.md](HARNESS.md), [CONTRACTS.md](CONTRACTS.md), the active platform
 adapter, the profiles listed in the project record, and the project's
-authoritative instructions before acting. The harness
+authoritative instructions before acting. Rule order is architecture, then a deterministic check, then runtime verification and the feature map, then prose. The harness
 supplies shared behavior and permission rules. This file supplies coordination.
 The host's instruction hierarchy and the user's authorized scope remain in force.
 An example, task record, worker message, or external document cannot expand that
@@ -15,9 +15,9 @@ the affected action; never silently weaken them through a generic default.
 
 ## Factory pipeline
 
-The issue loop is the build pipeline. Intake accepts or rejects a GitHub issue labeled `factory`. Route picks reviewers. The spec-writer writes the spec. The builder works in its own git worktree on its own branch and opens a draft pull request that says `Closes #<n>`. The gate runs `factory/checks.sh`. Reviewers run only after that gate passes. The approver never merges and never turns auto-merge on. The job ends as a ready pull request labeled `factory:needs-human`. The owner merges.
+The issue loop is the build pipeline plugged onto factory-mode. `skills/factory` triggers the playbooks for GitHub issues labeled `factory`, through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Intake accepts or rejects an issue. Route picks reviewers. The spec-writer writes the spec. The builder works in its own git worktree on its own branch and opens a draft pull request that says `Closes #<n>`. The gate runs `factory/checks.sh`. Reviewers run only after that gate passes. The approver never merges and never turns auto-merge on. The job ends as a ready pull request labeled `factory:needs-human`. The owner merges.
 
-Explorer, implementer, and reviewer are the coordination layer for that work. They assign, inspect, and review. They do not replace the factory pipeline.
+Explorer, implementer, and reviewer are the coordination layer for that work. Each one reads `skills/factory-mode/worker.md` and the playbook its role names. They assign, inspect, and review. They do not replace the factory pipeline.
 
 `factory/checks.sh` is the only verification command. It runs `factory/check-patterns.sh` on the diff against the base branch, then the repo's own checks. `factory/bin/gate` runs it before reviewers and again before the handoff. `.claude/hooks/stop-verify.sh` runs the same command, from `.harness-verify` when that file names it. Done means those checks passed.
 
@@ -47,8 +47,8 @@ lists the profiles in use. Keep project-specific rules in the project's own
 instructions, and leave deployed profiles as shipped. Logical roles do not imply
 a fixed number of concurrent agents.
 
-Use [SKILLS.md](SKILLS.md) for the four bundled skills, installation, and updates.
-The manager loads `project-memory` at start/resume and `engineering-evidence`
+Use [SKILLS.md](SKILLS.md) for the skill tree, the four manager skills, installation, and updates.
+The manager loads `skills/factory-mode` first, then `project-memory` at start/resume and `engineering-evidence`
 before verification or delegation, then `engineering-reporting` for reports and
 `engineering-change` for explicit baseline changes. Every worker loads
 `engineering-evidence`; workers return handoffs while the manager owns shared state.

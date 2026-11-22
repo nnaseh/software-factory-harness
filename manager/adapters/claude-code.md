@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Use the current Claude Code conversation as the manager. Read `../CORE.md`, the project's instruction files, and its canonical checkpoint. Keep common workflow and project evidence in the same locations used by the Codex adapter.
+Use the current Claude Code conversation as the manager. Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) first, then `../CORE.md`, the project's instruction files, and its canonical checkpoint. Workers inherit that same worker file and the playbook their role names. Keep common workflow and project evidence in the same locations used by the Codex adapter.
 
 For platform switches and chat resumes, follow [HANDOFF.md](../HANDOFF.md) before
 dispatching work. Load shared project instructions through the existing

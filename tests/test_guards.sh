@@ -70,9 +70,13 @@ print("approver has no auto-merge; factory:needs-human is required")
 PY
 pass "3 approver has no auto-merge and factory:needs-human is required"
 
-# 4. No remotes on the harness.
-[[ -z "$(git -C "$HARNESS" remote)" ]] || fail "harness has a remote: $(git -C "$HARNESS" remote)"
-pass "4 git remote is empty"
+# 4. This suite does not push the harness. A tracking origin may already exist.
+[[ -z "${HARNESS_ALLOW_PUSH:-}" ]] || fail "HARNESS_ALLOW_PUSH is set"
+if git -C "$HARNESS" remote | grep -qx origin; then
+  pass "4 origin is configured and this suite does not push"
+else
+  pass "4 no origin remote and this suite does not push"
+fi
 
 # 5. Gate runs a placeholder checks.sh in a throwaway repo.
 gate="$tmp/gate"

@@ -50,4 +50,22 @@ deny = (ROOT / ".claude/hooks/deny-dangerous.sh").read_text(encoding="utf-8")
 for needle in ("HARNESS_ALLOW_PUSH", "--yolo", "--always-approve", "--dangerously-", "bypassPermissions", "auth.json", "find-", ".env"):
     assert needle in deny, needle
 
-print("PASS: hook syntax, in-repo redact hook, and shared factory/checks.sh gate.")
+mode = ROOT / "skills" / "factory-mode"
+assert (mode / "SKILL.md").is_file() and (mode / "worker.md").is_file()
+assert (mode / "playbooks").is_dir()
+found = {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
+assert "factory-mode" in found and "factory" in found and len(found) >= 63
+for name in sorted(found):
+    link = ROOT / ".claude" / "skills" / name
+    assert link.is_symlink(), f".claude/skills/{name} must be a symlink"
+    assert link.resolve() == (ROOT / "skills" / name).resolve(), name
+for name in ("project-memory", "engineering-evidence", "engineering-reporting", "engineering-change"):
+    link = ROOT / ".agents" / "skills" / name
+    assert link.is_symlink(), name
+    assert link.resolve() == (ROOT / "skills" / name).resolve(), name
+discovered = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
+canonical = ROOT / "skills" / "factory" / "SKILL.md"
+assert discovered.resolve() == canonical.resolve()
+assert "factory-mode/worker.md" in (ROOT / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
+
+print("PASS: hook syntax, in-repo redact hook, shared factory/checks.sh gate, and one skill tree.")
