@@ -15,7 +15,7 @@ the affected action; never silently weaken them through a generic default.
 
 ## Factory pipeline
 
-The issue loop is the build pipeline plugged onto factory-mode. `skills/factory` triggers the playbooks for GitHub issues labeled `factory`, through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Intake accepts or rejects an issue. Route picks reviewers. The spec-writer writes the spec. The builder works in its own git worktree on its own branch and opens a draft pull request that says `Closes #<n>`. The gate runs `factory/checks.sh`. Reviewers run only after that gate passes. The approver never merges and never turns auto-merge on. The job ends as a ready pull request labeled `factory:needs-human`. The owner merges.
+The issue loop is the build pipeline plugged onto factory-mode. `skills/factory` triggers the playbooks for GitHub issues labeled `factory`, through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Intake accepts or rejects an issue. Route picks reviewers. The spec-writer writes the spec. The builder works in its own git worktree on its own branch and opens a draft pull request that says `Closes #<n>`. The gate runs `factory/checks.sh`. Reviewers run only after that gate passes. The approver never merges and never turns auto-merge on. The job ends as a draft pull request labeled `factory:needs-human`. The owner merges.
 
 Explorer, implementer, and reviewer are the coordination layer for that work. Each one reads `skills/factory-mode/worker.md` and the playbook its role names. They assign, inspect, and review. They do not replace the factory pipeline.
 

@@ -24,6 +24,7 @@ Open a todolist with one entry per phase before launching anything.
 3. Pick the worker model from the `swarm workers` line in `skipped outside Cursor (per-role model file)`. If the rule or that line is missing, use `claude-opus-5-5-high-fast`. For `auto` or `inherit-parent`, omit `model` so the workers run on the parent model. If the Task tool rejects a slug, use the default and say so. If it rejects the default, use the closest valid slug of the same family from its error message. For a model race, name each arm's model up front. Pick each subagent's reasoning level for the job, per the Subagents section of the **factory-mode** skill.
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 5. Read `exploration` in `factory/config.json`. For N workers, require `factory/swarm-health.sh --require-hypotheses N` distinct hypotheses. When that number is 1, a race may share one hypothesis. Record each worker's hypothesis in its report.
+6. For grok and claude on this machine, run `factory/bin/swarm`. It reads `workers` in `factory/config.json`, gives each task its own git worktree, and writes a headless log per task. Opus manages, Sonnet implements, Haiku reviews. Plan approval and merge approval are separate. Neither approval merges. Do not pass an auto-approve flag.
 
 ## Phase B: Fan out
 

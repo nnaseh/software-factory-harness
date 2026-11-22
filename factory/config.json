@@ -25,6 +25,14 @@
     "medium": { "code": "sonnet" },
     "high":   { "code": "sonnet" }
   },
+  "workers": {
+    "grok": {
+      "roles": { "manager": "opus", "implement": "sonnet", "review": "haiku" }
+    },
+    "claude": {
+      "roles": { "manager": "opus", "implement": "sonnet", "review": "haiku" }
+    }
+  },
   "surface_reviewers": {
     "ui": { "ux": "sonnet", "ui": "haiku" },
     "security": { "security": "opus" }

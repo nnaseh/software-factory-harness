@@ -105,6 +105,8 @@ Give each worker its own worktree. Do not merge. Do not push. Do not pass `--yol
 
 That prints `max(1, min(N, ceil(exploration * N)))`. Give the attempts that many distinct hypotheses, and record each hypothesis, approach, and area on the job so `factory/swarm-health.sh` can score the five swarm rules.
 
+`factory/bin/swarm` reads that same count before it dispatches. Grok and Claude each take a task in its own git worktree. Opus manages, Sonnet implements, Haiku reviews. Plan approval and merge approval are separate human steps. The script does not merge.
+
 `.harness/packs.json` maps a domain to skills, checks, and feature-map entries. `factory/bin/pick-skill` prefers the active pack. Load only the one skill it prints.
 
 ## Writing the reply
