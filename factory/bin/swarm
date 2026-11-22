@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Dispatch N tasks across the configured CLIs. One worktree each. Never merges.
+
+  swarm plan --repo REPO --tasks FILE --out DIR [--config FILE]
+  swarm approve-plan --run DIR          stdin is APPROVED
+  swarm run --run DIR [--bin-dir DIR]
+  swarm approve-merge --run DIR         stdin is APPROVED
+  swarm merge --run DIR
+  swarm status --run DIR
+
+plan records the roster and stops. run refuses without a plan approval that
+matches this plan, then starts grok and claude headless and writes logs.
+merge refuses without a later merge approval, then writes a draft handoff
+labeled factory:needs-human. It does not merge and it does not push.
+
+Model roles come from config.json workers: opus manages, sonnet implements,
+haiku reviews. exploration is read by factory/swarm-health.sh.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+FACTORY = Path(__file__).resolve().parents[1]
+HEALTH = FACTORY / "swarm-health.sh"
+DEFAULT_CONFIG = FACTORY / "config.json"
+ROLES = {"manager": "opus", "implement": "sonnet", "review": "haiku"}
+WORKER_ORDER = ("grok", "claude")
+BANNED = ("--yolo", "--always-approve", "--dangerously", "bypasspermissions")
+SAFE_ROLE = re.compile(r"[a-z][a-z0-9._-]{0,40}")
+SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,40}")
+
+
+def die(msg, code=1):
+    print(f"swarm: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_json(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        die(f"missing {path}")
+    except json.JSONDecodeError as exc:
+        die(f"invalid JSON in {path}: {exc}")
+    if not isinstance(data, dict):
+        die(f"{path} must be an object")
+    return data
+
+
+def save_state(path, state):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def read_state(run):
+    path = Path(run) / "state.json"
+    if not path.is_file():
+        die(f"no plan in {run}")
+    return load_json(path), path
+
+
+def workers_of(cfg):
+    raw = cfg.get("workers")
+    if not isinstance(raw, dict):
+        die("config workers must be an object with grok and claude")
+    if tuple(raw) != WORKER_ORDER:
+        die("config workers must be grok then claude")
+    specs = []
+    for name in WORKER_ORDER:
+        body = raw[name]
+        if not isinstance(body, dict):
+            die(f"workers.{name} must be an object")
+        roles = body.get("roles")
+        if not isinstance(roles, dict):
+            die(f"workers.{name}.roles is missing")
+        for key, want in ROLES.items():
+            got = roles.get(key)
+            if got != want or not isinstance(got, str) or not SAFE_ROLE.fullmatch(got):
+                die(f"workers.{name}.roles.{key} must be {want}")
+        specs.append(name)
+    return specs
+
+
+def hypotheses_required(config, count):
+    res = subprocess.run(
+        ["bash", str(HEALTH), "--config", str(config), "--require-hypotheses", str(count)],
+        capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        die((res.stderr or res.stdout).strip() or "swarm-health failed")
+    try:
+        return int(res.stdout.strip())
+    except ValueError:
+        die(f"swarm-health returned {res.stdout!r}")
+
+
+def distinct_hypotheses(tasks):
+    return {task["hypothesis"] for task in tasks if task.get("hypothesis")}
+
+
+def check_hypotheses(config, tasks):
+    needed = hypotheses_required(config, len(tasks))
+    have = distinct_hypotheses(tasks)
+    if len(have) < needed:
+        die(f"exploration requires {needed} distinct hypotheses, found {len(have)}")
+    return needed
+
+
+def git(repo, *args):
+    res = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
+    if res.returncode != 0:
+        die(f"`git {' '.join(args)}` failed: {(res.stderr or res.stdout).strip()}")
+    return res.stdout.strip()
+
+
+def assert_safe(argv):
+    skip_next = False
+    for arg in argv:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg == "-p":
+            skip_next = True
+            continue
+        low = arg.lower()
+        for bad in BANNED:
+            if bad in low:
+                die(f"refusing banned flag in argv: {bad}")
+
+
+def prompt_for(task, roles):
+    return (
+        f"manager: {roles['manager']}\n"
+        f"implement: {roles['implement']}\n"
+        f"review: {roles['review']}\n"
+        f"role: implement\n"
+        f"task: {task['id']}\n"
+        f"hypothesis: {task['hypothesis']}\n\n"
+        f"{task['prompt'].strip()}\n"
+    )
+
+
+def argv_for(binary, cli, prompt, worktree, roles):
+    agents = json.dumps({
+        "manager": {"model": roles["manager"]},
+        "implement": {"model": roles["implement"]},
+        "review": {"model": roles["review"]},
+    }, separators=(",", ":"))
+    if cli == "grok":
+        argv = [str(binary), "-p", prompt, "--cwd", str(worktree)]
+    elif cli == "claude":
+        argv = [
+            str(binary), "-p", prompt, "--cwd", str(worktree),
+            "--model", roles["implement"], "--agents", agents,
+        ]
+    else:
+        die(f"unknown cli {cli}")
+    assert_safe(argv)
+    return argv
+
+
+def child_env(bin_dir):
+    env = os.environ.copy()
+    for key in (
+        "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "CLAUDE_API_KEY",
+        "GH_TOKEN", "GITHUB_TOKEN", "HARNESS_ALLOW_PUSH",
+    ):
+        env.pop(key, None)
+    if bin_dir:
+        env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def cmd_plan(args):
+    cfg = load_json(args.config)
+    names = workers_of(cfg)
+    tasks_doc = load_json(args.tasks)
+    raw = tasks_doc.get("tasks")
+    if not isinstance(raw, list) or not raw:
+        die("tasks file needs a non-empty tasks array")
+    tasks = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            die("each task must be an object")
+        task_id = str(item.get("id") or "")
+        prompt = item.get("prompt")
+        hypothesis = str(item.get("hypothesis") or "")
+        if not SAFE_ID.fullmatch(task_id):
+            die(f"bad task id {task_id!r}")
+        if task_id in seen:
+            die(f"duplicate task id {task_id}")
+        seen.add(task_id)
+        if not isinstance(prompt, str) or not prompt.strip():
+            die(f"{task_id} needs a prompt")
+        if not SAFE_ID.fullmatch(hypothesis):
+            die(f"{task_id} needs a hypothesis id")
+        tasks.append({
+            "id": task_id,
+            "prompt": prompt.strip(),
+            "hypothesis": hypothesis,
+            "area": str(item.get("area") or "general"),
+            "skill": str(item.get("skill") or "swarm"),
+        })
+    needed = check_hypotheses(args.config, tasks)
+    repo = Path(args.repo).resolve()
+    if not (repo / ".git").exists() and not (repo / ".git").is_file():
+        die(f"{repo} is not a git checkout")
+    out = Path(args.out).resolve()
+    if (out / "state.json").exists():
+        die(f"{out} already has a plan")
+    head = git(repo, "rev-parse", "HEAD")
+    planned = now()
+    roster = []
+    for index, task in enumerate(tasks):
+        cli = names[index % len(names)]
+        roster.append({
+            **task,
+            "cli": cli,
+            "roles": dict(ROLES),
+            "approach": cli,
+            "worktree": str(repo / ".worktrees" / "swarm" / out.name / task["id"]),
+            "branch": f"swarm/{out.name}/{task['id']}",
+        })
+    state = {
+        "state": "awaiting-plan-approval",
+        "repo": str(repo),
+        "config": str(Path(args.config).resolve()),
+        "head": head,
+        "planned_at": planned,
+        "finished_at": None,
+        "hypotheses_required": needed,
+        "tasks": roster,
+        "merged": False,
+        "draft": False,
+    }
+    save_state(out / "state.json", state)
+    print(f"{out.name}: awaiting-plan-approval ({len(roster)} tasks, {needed} hypotheses)")
+
+
+def approval_text(stream):
+    text = stream.read().strip()
+    if text != "APPROVED":
+        die("approval stdin must be APPROVED")
+
+
+def cmd_approve_plan(args):
+    state, path = read_state(args.run)
+    if state["state"] != "awaiting-plan-approval":
+        die(f"plan approval is only valid from awaiting-plan-approval, not {state['state']}")
+    approval_text(sys.stdin)
+    dest = Path(args.run) / "plan-approval"
+    dest.write_text(f"APPROVED\n{state['planned_at']}\n", encoding="utf-8")
+    print(f"{Path(args.run).name}: plan approved")
+
+
+def plan_is_approved(run, state):
+    path = Path(run) / "plan-approval"
+    if not path.is_file():
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return lines == ["APPROVED", state["planned_at"]]
+
+
+def cmd_run(args):
+    state, path = read_state(args.run)
+    if state["state"] == "awaiting-merge-approval":
+        die("already dispatched")
+    if state["state"] != "awaiting-plan-approval":
+        die(f"cannot run from {state['state']}")
+    if not plan_is_approved(args.run, state):
+        die("plan approval required", 3)
+    tasks = state["tasks"]
+    check_hypotheses(state["config"], tasks)
+    repo = Path(state["repo"])
+    head = git(repo, "rev-parse", "HEAD")
+    if head != state["head"]:
+        die("repo HEAD moved after the plan; write a new plan")
+    bin_dir = Path(args.bin_dir).resolve() if args.bin_dir else None
+    logs = Path(args.run) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    launched = []
+    for task in tasks:
+        cli = task["cli"]
+        binary = (bin_dir / cli) if bin_dir else Path(cli)
+        if bin_dir and not binary.is_file():
+            die(f"{cli} is not in {bin_dir}")
+        worktree = Path(task["worktree"])
+        if worktree.exists():
+            die(f"worktree already exists: {worktree}")
+        worktree.parent.mkdir(parents=True, exist_ok=True)
+        git(repo, "worktree", "add", "-b", task["branch"], str(worktree), "HEAD")
+        prompt = prompt_for(task, task["roles"])
+        argv = argv_for(binary, cli, prompt, worktree, task["roles"])
+        record = {"cwd": str(worktree), "argv": argv}
+        (logs / f"{task['id']}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        log_path = logs / f"{task['id']}.log"
+        log_file = open(log_path, "w", encoding="utf-8")
+        try:
+            proc = subprocess.Popen(
+                argv,
+                cwd=worktree,
+                stdin=subprocess.DEVNULL,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                env=child_env(bin_dir),
+            )
+        except OSError as exc:
+            log_file.close()
+            die(f"failed to start {cli}: {exc}")
+        launched.append((task, proc, log_file))
+    failed = []
+    for task, proc, log_file in launched:
+        code = proc.wait()
+        log_file.close()
+        task["exit"] = code
+        if code != 0:
+            failed.append(task["id"])
+    if failed:
+        state["state"] = "workers-failed"
+        save_state(path, state)
+        die(f"workers failed: {', '.join(failed)}")
+    finished = now()
+    state["finished_at"] = finished
+    state["state"] = "awaiting-merge-approval"
+    findings = Path(args.run) / "findings.log"
+    rows = []
+    for task in tasks:
+        rows.append(
+            "swarm-worker\t{ts}\t{src}\tapproach={approach} skill={skill} "
+            "hypothesis={hypothesis} area={area} parallel={parallel}".format(
+                ts=finished,
+                src=task["id"],
+                approach=task["approach"],
+                skill=task["skill"],
+                hypothesis=task["hypothesis"],
+                area=task["area"],
+                parallel=Path(args.run).name,
+            )
+        )
+    findings.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    empty_jobs = Path(args.run) / "empty-jobs"
+    empty_jobs.mkdir(exist_ok=True)
+    health = subprocess.run(
+        ["bash", str(HEALTH), "--jobs", str(empty_jobs), "--findings", str(findings),
+         "--config", state["config"]],
+        capture_output=True, text=True,
+    )
+    (Path(args.run) / "health.txt").write_text((health.stdout or "") + (health.stderr or ""), encoding="utf-8")
+    if health.returncode != 0:
+        state["state"] = "workers-failed"
+        save_state(path, state)
+        die((health.stderr or health.stdout).strip() or "swarm-health failed")
+    save_state(path, state)
+    print(f"{Path(args.run).name}: awaiting-merge-approval")
+
+
+def cmd_approve_merge(args):
+    state, path = read_state(args.run)
+    if state["state"] != "awaiting-merge-approval" or not state.get("finished_at"):
+        die("merge approval is only valid after the workers finish")
+    approval_text(sys.stdin)
+    dest = Path(args.run) / "merge-approval"
+    dest.write_text(f"APPROVED\n{state['finished_at']}\n", encoding="utf-8")
+    state["merge_approved"] = True
+    save_state(path, state)
+    print(f"{Path(args.run).name}: merge approved")
+
+
+def merge_is_approved(run, state):
+    path = Path(run) / "merge-approval"
+    if not path.is_file() or not state.get("finished_at"):
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return lines == ["APPROVED", state["finished_at"]]
+
+
+def cmd_merge(args):
+    state, path = read_state(args.run)
+    if state["state"] != "awaiting-merge-approval":
+        die(f"cannot hand off from {state['state']}")
+    if not merge_is_approved(args.run, state):
+        die("merge approval required", 4)
+    repo = Path(state["repo"])
+    head = git(repo, "rev-parse", "HEAD")
+    if head != state["head"]:
+        die("repo HEAD moved; not writing a draft over a changed base")
+    draft = Path(args.run) / "draft.md"
+    draft.write_text(
+        "DRAFT\n"
+        "LABEL: factory:needs-human\n\n"
+        "The pull request stays a draft. The owner merges. This script does not merge.\n",
+        encoding="utf-8",
+    )
+    state["state"] = "draft"
+    state["draft"] = True
+    state["merged"] = False
+    state["label"] = "factory:needs-human"
+    save_state(path, state)
+    print(f"{Path(args.run).name}: draft factory:needs-human")
+
+
+def cmd_status(args):
+    state, _path = read_state(args.run)
+    print(state["state"])
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="swarm", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    plan = sub.add_parser("plan")
+    plan.add_argument("--repo", required=True)
+    plan.add_argument("--tasks", required=True)
+    plan.add_argument("--out", required=True)
+    plan.add_argument("--config", default=str(DEFAULT_CONFIG))
+    plan.set_defaults(func=cmd_plan)
+
+    approve_plan = sub.add_parser("approve-plan")
+    approve_plan.add_argument("--run", required=True)
+    approve_plan.set_defaults(func=cmd_approve_plan)
+
+    run = sub.add_parser("run")
+    run.add_argument("--run", required=True)
+    run.add_argument("--bin-dir")
+    run.set_defaults(func=cmd_run)
+
+    approve_merge = sub.add_parser("approve-merge")
+    approve_merge.add_argument("--run", required=True)
+    approve_merge.set_defaults(func=cmd_approve_merge)
+
+    merge = sub.add_parser("merge")
+    merge.add_argument("--run", required=True)
+    merge.set_defaults(func=cmd_merge)
+
+    status = sub.add_parser("status")
+    status.add_argument("--run", required=True)
+    status.set_defaults(func=cmd_status)
+
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -29,7 +29,7 @@ GitHub issues labeled `factory` are the queue. The plug-in is `skills/factory` (
 
 The build pipeline is intake, route (`factory/config.json`), spec-writer, builder, gate (`factory/checks.sh`), reviewers (code, plus UX/UI or security when route says so), then the approver. Each agent reads `skills/factory-mode/worker.md` and the playbook that matches its job. State lives in `factory/jobs/`. Each builder has its own git worktree and branch, and opens a draft pull request that says `Closes #<n>`. A builder is Grok (`~/.grok/bin/grok -p "<task>" --cwd <worktree>`) or Claude Code, where Opus manages and delegates to Sonnet and Haiku with `--agents`.
 
-The approver never merges. Every job ends as a ready pull request labeled `factory:needs-human`. The owner merges.
+The approver never merges. Every job ends as a draft pull request labeled `factory:needs-human`. The owner merges. `factory/bin/job flow` is the same loop as issue, plan, implement, verify, and draft. `factory/bin/swarm` runs the grok and claude workers in `factory/config.json` (Opus manages, Sonnet implements, Haiku reviews), one git worktree per task, and stops for a human plan approval and again for a human merge approval. Neither step merges.
 
 `factory/checks.sh` is the shared gate. It runs `factory/check-patterns.sh` on the diff against the base branch, then this repo's own test, lint, typecheck, and build. `factory/bin/gate` runs it before review and again before the handoff. The Stop hook (`.claude/hooks/stop-verify.sh`) runs the same command from `.harness-verify`. Fill in the project-check section of `factory/checks.sh`. Done means those checks passed.
 
@@ -63,3 +63,5 @@ The script refuses a dirty worktree, refuses a public GitHub repo, creates the l
 
 Bundled skills in `skills/` come from Lauren Tan's pstack (cursor/plugins).
 Swarm health ideas inspired by ArkenOS Optimus-1.2 (Iacon Autonomics).
+Issue, plan, implement, verify, and draft pull request flow adapted from Addy Osmani's Factory, https://github.com/addyosmani/factory, MIT license.
+Per-task worktrees and separate plan and merge approvals adapted from Ultraswarm, https://github.com/fubak/ultraswarm, MIT license.

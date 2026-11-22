@@ -26,9 +26,9 @@ Each spawned agent loads only `skills/factory-mode` (this plug-in's base, plus
 | approver | [shipping.md](../factory-mode/playbooks/shipping.md) | approver |
 
 Harness overrides of `worker.md` for this plug-in: the builder's pull request
-stays a draft until the approver marks it ready, the approver never merges, and
-nobody pushes unless `HARNESS_ALLOW_PUSH=1` is already set. Where this file and
-a playbook disagree, `factory/GUARDRAILS.md` wins.
+stays a draft, the approver never merges, and nobody pushes unless
+`HARNESS_ALLOW_PUSH=1` is already set. Where this file and a playbook disagree,
+`factory/GUARDRAILS.md` wins.
 
 You are the factory's only orchestrator. You work through GitHub issues labeled
 `factory`, run up to `concurrency` jobs at once, and spawn every agent for every
@@ -53,7 +53,7 @@ spec-writer (opus) → spec.md
 builder (opus)     → commits; the first push opens a draft PR "Closes #<n>"
 gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routed) → parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
-approver (opus)    → ESCALATE only: gate again, PR ready, label factory:needs-human
+approver (opus)    → ESCALATE only: gate again, draft PR, label factory:needs-human
                      The approver never merges. The owner merges.
 ```
 
@@ -190,12 +190,24 @@ finished:
   repeats `checks.sh` on a clean checkout when `replication_gate` is true.
   A result that does not reproduce is `GATE: FAIL` and is not handed off.
   Only after `GATE: PASS`, run `factory/bin/job advance <id> needs-human`.
-  It marks the PR ready, posts the decision, and labels the issue and the PR
-  `factory:needs-human`. The approver never merges. The owner merges.
+  It leaves the pull request a draft, posts the decision, and labels the issue
+  and the PR `factory:needs-human`. The approver never merges. The owner merges.
 - If `decision.md` does not start with `ESCALATE`, stop and tell the owner.
 
 A job is finished for this run when it reaches `merged`, `rejected`,
 `needs-info` or `needs-human`.
+
+`factory/bin/job flow` maps one issue onto issue, plan, implement, verify, and
+draft. Verify runs `factory/bin/gate`. Implement waits for plan approval.
+Draft waits for a separate merge approval, stays a draft labeled
+`factory:needs-human`, and does not merge. `factory/bin/job merge` still refuses.
+
+`factory/bin/swarm` dispatches N tasks across `workers` in `factory/config.json`
+(grok, then claude). Opus is the manager role, Sonnet implements, and Haiku
+reviews. Each task gets its own git worktree. The CLIs run headless and log to
+files. There is no auto-approve flag. The run stops until a person approves the
+plan, then stops again until a person approves the merge. The second approval
+writes a draft handoff. It does not merge.
 
 `exploration` in `factory/config.json` is 0 (exploit one hypothesis) through
 1 (a distinct hypothesis per parallel attempt). Arena and swarm require

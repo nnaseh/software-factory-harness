@@ -150,6 +150,7 @@ def gate(job_id, merge):
         ("Proof paths: ok" if proof_code == 0 else "Proof paths: failed") if proof_ready else "Proof paths: checker not installed",
         replay_note,
         f"Commit {commit[:7]}" + (", synced with the latest main before merging" if merge else ""),
+        "Handoff: draft pull request labeled factory:needs-human; not merged",
     ]
     (round_dir / f"{name}.md").write_text(
         f"GATE: {verdict}\nCOMMIT: {commit}\n\n"

@@ -60,4 +60,49 @@ fi
 printf '%s\n' "$swarm_hits"
 pass "swarm health credit is only in README.md"
 
+# These two adapted projects may be named only in the credit lines.
+factory_url=$(printf '%s%s%s' 'https://github.com/' 'addyosmani/' 'factory')
+ultra_url=$(printf '%s%s%s' 'https://github.com/' 'fubak/' 'ultraswarm')
+addy=$(printf '%s %s' 'Addy' 'Osmani')
+ultra_name=$(printf '%s%s' 'Ultra' 'swarm')
+
+credit_only() {
+  local needle="$1"
+  local label="$2"
+  local hits
+  hits=$(grep -R -n -F -e "$needle" "$HARNESS" --exclude-dir=.git || true)
+  if [[ -z "$hits" ]]; then
+    fail "$label credit line is missing"
+  fi
+  local bad=""
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    local path="${line%%:*}"
+    case "$path" in
+      "$HARNESS/README.md"|"$HARNESS/skills/CREDITS.md") ;;
+      *) bad="${bad}${line}"$'\n' ;;
+    esac
+  done <<<"$hits"
+  if [[ -n "$bad" ]]; then
+    printf '%s' "$bad" >&2
+    fail "$label credit appears outside README.md and skills/CREDITS.md"
+  fi
+  local readme_hits
+  readme_hits=$(grep -c -F -e "$needle" "$HARNESS/README.md")
+  [[ "$readme_hits" == "1" ]] || fail "$label should have one README line, found $readme_hits"
+  local credit_hits
+  credit_hits=$(grep -c -F -e "$needle" "$HARNESS/skills/CREDITS.md")
+  [[ "$credit_hits" == "1" ]] || fail "$label should have one CREDITS line, found $credit_hits"
+  local readme_line
+  readme_line=$(grep -F -e "$needle" "$HARNESS/README.md")
+  grep -q 'MIT' <<<"$readme_line" || fail "$label README line is missing the MIT license"
+  printf '%s\n' "$hits"
+  pass "$label credit is only in README.md and skills/CREDITS.md"
+}
+
+credit_only "$factory_url" "factory"
+credit_only "$ultra_url" "ultraswarm"
+credit_only "$addy" "addy"
+credit_only "$ultra_name" "ultraswarm name"
+
 echo "ALL PASS"
