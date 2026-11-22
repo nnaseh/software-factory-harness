@@ -18,6 +18,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
 3. Pick the runners from the `arena runners` line in `skipped outside Cursor (per-role model file)`, by default `claude-fable-5-2-high`, `claude-opus-5-5-high-fast`, and `gemini-4-neon-xhigh`. An `auto` or `inherit-parent` entry is the parent model, so omit `model` and spawn `generalPurpose`. If the Task tool rejects a slug, use the nearest valid slug of the same family or drop the seat, keep at least two runners, and say so. Families go by prefix, and the longest match wins: `claude-fable-*`, `claude-*`, and `gemini-*`, after dropping a leading `cursor-`. Any other slug's family is its text before the first hyphen. Spawn more for multiple design directions, and repeat one model when the work is generation-bound, not judgment-sensitive. Pick each subagent's reasoning level per the Subagents section of the **factory-mode** skill.
 4. Give each candidate its own output location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`), per the **separate-before-serializing-shared-state** principle skill.
+5. Read `exploration` in `factory/config.json` (0 exploits, 1 explores). Run `factory/swarm-health.sh --require-hypotheses N` with N the candidate count. The attempts must cover at least that many distinct hypotheses. Record each hypothesis in that candidate's rationale.
 
 ## Phase B: Fan out
 

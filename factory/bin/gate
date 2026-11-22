@@ -14,12 +14,19 @@ their contents are not copied into this report. The gate runs check-proof.sh
 again when the script is present. It also fails when the
 branch modifies or deletes a file matching config.json `protected_paths`
 (fnmatch patterns, where `*` also matches `/`). Adding new files is fine.
+
+When config.json replication_gate is true (the default), a passing checks.sh
+is run a second time on a clean detached checkout of the job commit before
+the verdict is handed off. A pass that does not reproduce is GATE: FAIL and
+is not handed off. The builder stop hook does not take this second run.
 """
 
 import fnmatch
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -62,6 +69,35 @@ def run_checks(worktree):
     return res.returncode, res.stdout + res.stderr, int(time.monotonic() - start)
 
 
+def replication_enabled():
+    return CONFIG.get("replication_gate", True) is not False
+
+
+def replay_on_clean(worktree):
+    """Run checks.sh again at HEAD with a clean tree. None when checkout fails."""
+    commit = git(worktree, "rev-parse", "HEAD").strip()
+    parent = Path(tempfile.mkdtemp(prefix="factory-gate-replay-"))
+    dest = parent / "checkout"
+    added = False
+    try:
+        res = subprocess.run(
+            ["git", "worktree", "add", "--detach", "-q", str(dest), commit],
+            cwd=worktree, capture_output=True, text=True,
+        )
+        if res.returncode != 0:
+            return None, (res.stderr or res.stdout).strip() or "clean checkout failed"
+        added = True
+        code, log, seconds = run_checks(dest)
+        return (code, log, seconds), ""
+    finally:
+        if added:
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(dest)],
+                cwd=worktree, capture_output=True, text=True,
+            )
+        shutil.rmtree(parent, ignore_errors=True)
+
+
 def run_proof(worktree):
     """Check proof paths on disk. Never reads file contents into the report."""
     script = FACTORY / "check-proof.sh"
@@ -84,7 +120,27 @@ def gate(job_id, merge):
     if proof_log:
         log += ("" if not log or log.endswith("\n") else "\n") + proof_log
     proof_ready = (FACTORY / "check-proof.sh").is_file()
-    verdict = "PASS" if code == 0 and proof_code == 0 and not protected else "FAIL"
+    replay_note = "Replication: off"
+    replicated = True
+    if replication_enabled():
+        if code != 0:
+            replicated = False
+            replay_note = "Replication: not run because checks.sh failed; not handed off"
+        else:
+            replay, err = replay_on_clean(worktree)
+            if replay is None:
+                replicated = False
+                replay_note = "Replication: did not reproduce (clean checkout failed); not handed off"
+                log += f"\n## replay on clean checkout\n{err}\n"
+            else:
+                rcode, rlog, rseconds = replay
+                log += "\n## replay on clean checkout\n" + rlog
+                if rcode == 0:
+                    replay_note = f"Replication: reproduced in {rseconds}s"
+                else:
+                    replicated = False
+                    replay_note = f"Replication: did not reproduce (exit {rcode}); not handed off"
+    verdict = "PASS" if code == 0 and proof_code == 0 and not protected and replicated else "FAIL"
     name = "merge-checks" if merge else "checks"
     (round_dir / f"{name}.log").write_text(log)
     tail = "\n".join(log.rstrip().splitlines()[-TAIL:])
@@ -92,6 +148,7 @@ def gate(job_id, merge):
         f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
         f"Protected paths: {'changed: ' + ', '.join(protected) if protected else 'none changed'}",
         ("Proof paths: ok" if proof_code == 0 else "Proof paths: failed") if proof_ready else "Proof paths: checker not installed",
+        replay_note,
         f"Commit {commit[:7]}" + (", synced with the latest main before merging" if merge else ""),
     ]
     (round_dir / f"{name}.md").write_text(
@@ -104,6 +161,7 @@ def gate(job_id, merge):
     print(f"GATE: {verdict} ({job_id} round {job['round']}, checks.sh exit {code} in {seconds}s"
           + (f", protected paths changed: {', '.join(protected)}" if protected else "")
           + (", proof paths failed" if proof_ready and proof_code != 0 else "") + ")")
+    print(replay_note)
     sys.exit(0 if verdict == "PASS" else 1)
 
 

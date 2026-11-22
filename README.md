@@ -41,6 +41,18 @@ Explorer, implementer, and reviewer (`manager/roles/`) are the coordination laye
 
 Repos stay private. There is no force-push, no amending a pushed commit, and no direct push to `main` or `master`. Merges that land on `main` or `master` are merge commits (`git merge --no-ff`). `guards/push-guard.sh` and `.claude/hooks/deny-dangerous.sh` block `git push` unless `HARNESS_ALLOW_PUSH=1`, and that variable is set only after the owner approves the push. They also block `--yolo`, `--always-approve`, `--dangerously-*`, `bypassPermissions`, and reads of `~/.grok/auth.json`, Keychain (`security find-*`), and `.env` files. Logins are subscription logins. No API keys. Back up an installed app before replacing it. Delete nothing without the owner's OK.
 
+## Swarm health
+
+`factory/swarm-health.sh` reads `factory/jobs/` and `.harness/findings.log` and prints five rules. Each line has a value and `ok` or `warn`: entropy, error propagation, hypothesis diversity, selection pressure, and replication. Thresholds are the `swarm_health` object in `factory/config.json`. The script does not write.
+
+`exploration` in that config is a number from 0 to 1. Arena and swarm take N parallel attempts and require `factory/swarm-health.sh --require-hypotheses N` distinct hypotheses. 0 keeps one hypothesis. 1 requires a different hypothesis on every attempt.
+
+When `replication_gate` is true (the default), `factory/bin/gate` runs `factory/checks.sh` again on a clean checkout of the job commit before handoff. A pass that does not come back the same way is `GATE: FAIL` and is not handed off.
+
+`factory/replay.sh` is manual, or a routine can start it. It writes `.harness/replay/<date>.md` from that day's job logs and findings, then runs `factory/promote-lessons.sh`. The file is a `factory:needs-human` proposal. It does not merge.
+
+`.harness/packs.json` groups `skills/` into domain packs. A pack names skills, checks, and feature-map entries. `factory/bin/pick-skill` prefers the active pack.
+
 ## Install
 
 When the owner asks, one target:
@@ -50,3 +62,4 @@ When the owner asks, one target:
 The script refuses a dirty worktree, refuses a public GitHub repo, creates the local branch `factory/baseline`, copies the harness onto it, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push. It backs up an existing harness, including `skills/`, before replacing it.
 
 Bundled skills in `skills/` come from Lauren Tan's pstack (cursor/plugins).
+Swarm health ideas inspired by ArkenOS Optimus-1.2 (Iacon Autonomics).

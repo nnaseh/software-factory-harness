@@ -4,6 +4,15 @@
   "base_branch": "main",
   "auto_merge": false,
   "human_merge_required": true,
+  "exploration": 0.5,
+  "replication_gate": true,
+  "swarm_health": {
+    "entropy_min": 0.5,
+    "error_propagation_max": 0.0,
+    "hypothesis_diversity_min": 0.5,
+    "selection_pressure_max": 0.6,
+    "replication_min": 1.0
+  },
   "repos_private": true,
   "subscription_logins_only": true,
   "labels": {
