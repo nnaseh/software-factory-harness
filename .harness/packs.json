@@ -1,0 +1,59 @@
+{
+  "active": "harness",
+  "packs": {
+    "harness": {
+      "domain": "factory harness",
+      "skills": [
+        "tdd",
+        "architect",
+        "blast-radius",
+        "correct",
+        "create-verification-skill",
+        "interrogate",
+        "typescript-best-practices",
+        "principle-boundary-discipline",
+        "principle-prove-it-works",
+        "figure-it-out"
+      ],
+      "checks": [
+        "factory/checks.sh",
+        "factory/check-patterns.sh",
+        "factory/check-proof.sh",
+        "factory/swarm-health.sh"
+      ],
+      "feature_map": [
+        "Feature name"
+      ]
+    },
+    "verification": {
+      "domain": "runtime verification",
+      "skills": [
+        "create-verification-skill",
+        "maintain-verification-skill",
+        "create-formal-verification-skill",
+        "maintain-formal-verification-skill",
+        "principle-prove-it-works"
+      ],
+      "checks": [
+        "factory/check-proof.sh"
+      ],
+      "feature_map": [
+        "Feature name"
+      ]
+    },
+    "swarm": {
+      "domain": "parallel attempts",
+      "skills": [
+        "swarm",
+        "arena",
+        "interrogate",
+        "figure-it-out"
+      ],
+      "checks": [
+        "factory/swarm-health.sh",
+        "factory/checks.sh"
+      ],
+      "feature_map": []
+    }
+  }
+}

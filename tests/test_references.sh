@@ -39,4 +39,25 @@ fi
 printf '%s\n' "$hits"
 pass "credit lines are the only matches"
 
+swarm_credit=$(printf '%s%s%s' 'Swarm health ideas inspired by Arken' 'OS Optimus-1.2 (Iacon ' 'Autonomics)')
+swarm_hits=$(grep -R -n -F -e "$swarm_credit" "$HARNESS" --exclude-dir=.git || true)
+if [[ -z "$swarm_hits" ]]; then
+  fail "swarm health credit line is missing"
+fi
+bad=""
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  path="${line%%:*}"
+  case "$path" in
+    "$HARNESS/README.md") ;;
+    *) bad="${bad}${line}"$'\n' ;;
+  esac
+done <<<"$swarm_hits"
+if [[ -n "$bad" ]]; then
+  printf '%s' "$bad" >&2
+  fail "swarm health credit appears outside README.md"
+fi
+printf '%s\n' "$swarm_hits"
+pass "swarm health credit is only in README.md"
+
 echo "ALL PASS"

@@ -72,9 +72,12 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it
 <repo>/factory/bin/job                         the only writer of job.json
 <repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
+<repo>/factory/swarm-health.sh                 five swarm rules; also --require-hypotheses N
+<repo>/factory/replay.sh                       one day's proposal under .harness/replay/; no merge
 <repo>/factory/bin/route                       risk + surfaces → reviewers, then pick-skill
-<repo>/factory/bin/pick-skill                  factory-mode plus one specialist skill
+<repo>/factory/bin/pick-skill                  factory-mode plus one specialist skill; prefers the active pack
 <repo>/factory/bin/slice-context               one issue's findings and feature-map slice
+<repo>/.harness/packs.json                     domain → skills, checks, feature-map entries
 <repo>/factory/check-proof.sh                  proof path exists and is non-empty; no file contents
 <repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
@@ -156,6 +159,9 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
 
 **gate.** Run `factory/bin/gate <id>`. It prints `GATE: PASS` or `GATE: FAIL`.
+With `replication_gate` true (the default), a passing `checks.sh` is run again on a
+clean checkout of the job commit. A result that does not reproduce prints
+`not handed off` and is `GATE: FAIL`.
 
 - PASS: `factory/bin/job advance <id> review` and go to **review**.
 - FAIL: `factory/bin/job advance <id> build`. If it refuses because this was the
@@ -180,14 +186,26 @@ finished:
 **approve.** When the approver returns, read `decision.md`'s first line:
 
 - The first line is `ESCALATE`. Run `factory/bin/gate <id>` again so
-  `checks.sh` has run before reviewers and again before the handoff. Then
-  `factory/bin/job advance <id> needs-human`. It marks the PR ready, posts the
-  decision, and labels the issue and the PR `factory:needs-human`. The
-  approver never merges. The owner merges.
+  `checks.sh` has run before reviewers and again before the handoff. That run
+  repeats `checks.sh` on a clean checkout when `replication_gate` is true.
+  A result that does not reproduce is `GATE: FAIL` and is not handed off.
+  Only after `GATE: PASS`, run `factory/bin/job advance <id> needs-human`.
+  It marks the PR ready, posts the decision, and labels the issue and the PR
+  `factory:needs-human`. The approver never merges. The owner merges.
 - If `decision.md` does not start with `ESCALATE`, stop and tell the owner.
 
 A job is finished for this run when it reaches `merged`, `rejected`,
 `needs-info` or `needs-human`.
+
+`exploration` in `factory/config.json` is 0 (exploit one hypothesis) through
+1 (a distinct hypothesis per parallel attempt). Arena and swarm require
+`factory/swarm-health.sh --require-hypotheses N` distinct hypotheses for N
+attempts. `factory/swarm-health.sh` with no extra mode prints the five swarm
+rules from `factory/jobs/` and `.harness/findings.log`. `factory/replay.sh`
+writes `.harness/replay/<date>.md` and runs `factory/promote-lessons.sh`.
+That file is a `factory:needs-human` proposal. It does not merge.
+`.harness/packs.json` is the domain pack manifest. `factory/bin/pick-skill`
+prefers the active pack and still returns factory-mode plus one skill.
 
 A person can merge a job's PR by hand at any stage. `factory/bin/job queue`
 then moves the job to `merged`; stop any agents still running for it.

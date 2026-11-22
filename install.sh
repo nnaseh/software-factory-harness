@@ -94,7 +94,7 @@ cp -R "$HARNESS/.grok/." "$TARGET/.grok/"
 cp -R "$HARNESS/.harness/." "$TARGET/.harness/"
 cp "$HARNESS/.harness-verify" "$TARGET/.harness-verify"
 cp "$HARNESS/README.md" "$TARGET/factory/HARNESS.md"
-chmod +x "$TARGET/factory/checks.sh" "$TARGET/factory/check-patterns.sh" "$TARGET/factory/check-proof.sh" "$TARGET/factory/list-pattern-debt.sh" "$TARGET/factory/promote-lessons.sh" "$TARGET/factory/metrics.sh" "$TARGET/factory/bin/pick-skill" "$TARGET/factory/bin/slice-context" "$TARGET/factory/bin/"* "$TARGET/guards/push-guard.sh" "$TARGET/guards/pre-push" "$TARGET/.claude/hooks/"*.sh
+chmod +x "$TARGET/factory/checks.sh" "$TARGET/factory/check-patterns.sh" "$TARGET/factory/check-proof.sh" "$TARGET/factory/list-pattern-debt.sh" "$TARGET/factory/promote-lessons.sh" "$TARGET/factory/metrics.sh" "$TARGET/factory/swarm-health.sh" "$TARGET/factory/replay.sh" "$TARGET/factory/bin/pick-skill" "$TARGET/factory/bin/slice-context" "$TARGET/factory/bin/"* "$TARGET/guards/push-guard.sh" "$TARGET/guards/pre-push" "$TARGET/.claude/hooks/"*.sh
 
 mkdir -p "$TARGET/.git/hooks"
 cp "$HARNESS/guards/pre-push" "$TARGET/.git/hooks/pre-push"

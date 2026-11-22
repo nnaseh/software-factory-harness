@@ -97,6 +97,16 @@ Grok: run one worker with `~/.grok/bin/grok -p "<task>" --cwd <worktree>`.
 
 Give each worker its own worktree. Do not merge. Do not push. Do not pass `--yolo`, `--always-approve`, `--dangerously-*`, or `bypassPermissions`.
 
+## Exploration
+
+`exploration` in `factory/config.json` is a number from 0 to 1. 0 exploits one hypothesis. 1 explores a distinct hypothesis for every parallel attempt. Arena and swarm set N, then run:
+
+`factory/swarm-health.sh --require-hypotheses N`
+
+That prints `max(1, min(N, ceil(exploration * N)))`. Give the attempts that many distinct hypotheses, and record each hypothesis, approach, and area on the job so `factory/swarm-health.sh` can score the five swarm rules.
+
+`.harness/packs.json` maps a domain to skills, checks, and feature-map entries. `factory/bin/pick-skill` prefers the active pack. Load only the one skill it prints.
+
 ## Writing the reply
 
 Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run.

@@ -9,5 +9,6 @@ These rules apply to every factory job.
 - Subscription logins only. No API keys. No `--yolo`, `--always-approve`, `--dangerously-*`, or `bypassPermissions`.
 - Never read `~/.grok/auth.json`, Keychain, `.env` files, or tokens.
 - A builder is Grok (`~/.grok/bin/grok -p "<task>" --cwd <worktree>`) or Claude Code (Opus manages and delegates to Sonnet and Haiku with `--agents`). Each builder uses its own git worktree.
-- Done means tested. The gate runs `factory/checks.sh` before reviewers and again before the job is labeled `factory:needs-human`. That script runs `factory/check-patterns.sh` on the diff, then the repo's own checks. The Stop hook runs that same script.
+- Done means tested. The gate runs `factory/checks.sh` before reviewers and again before the job is labeled `factory:needs-human`. That script runs `factory/check-patterns.sh` on the diff, then the repo's own checks. The Stop hook runs that same script. When `replication_gate` is true, the gate runs `checks.sh` a second time on a clean checkout of the job commit. A result that does not reproduce is not handed off.
+- `factory/replay.sh` writes a proposal under `.harness/replay/` and does not merge.
 - Back up an installed app before replacing it. Delete nothing without the owner's OK.

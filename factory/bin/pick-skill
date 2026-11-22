@@ -13,6 +13,11 @@ Default output is one JSON object:
 --text prints four lines: base, selected, path, reason.
 factory-mode, factory-setup, and factory-help are not the task skill unless
 the task names that skill.
+
+.harness/packs.json maps a domain to skills, checks, and feature-map entries.
+The active pack wins a tie. When the task names that pack's domain, its skills
+also gain a fixed score bonus. Existing signal weights still outrank the pack.
+Pass --packs PATH to read another manifest. Pass --pack NAME to select one pack.
 """
 
 import argparse
@@ -151,7 +156,7 @@ def signal_weight(name, query):
     return best, why
 
 
-def score_skill(skill, query, step):
+def score_skill(skill, query, step, pack_skills, domain):
     name = skill["name"]
     description = skill["description"]
     desc_tokens = set(tokens(description))
@@ -178,39 +183,76 @@ def score_skill(skill, query, step):
     if default == name:
         step_boost = 30
         points += step_boost
+    pack_member = 1 if name in pack_skills else 0
+    pack_bonus = 20 if pack_member and domain and domain.lower() in query.lower() else 0
+    points += pack_bonus
     if weight:
         reason = f"task phrase {why!r} matches {name}"
-    elif step_boost and points == step_boost:
+    elif step_boost and points == step_boost + pack_bonus:
         reason = f"step {step} defaults to {name}"
     elif overlap:
         shown = ", ".join(overlap[:4])
         reason = f"frontmatter overlap on {shown}"
+    elif pack_bonus:
+        reason = "active pack domain"
     else:
         reason = f"fallback {name}"
-    return points, weight, step_boost, reason
+    if pack_bonus and not reason.endswith("active pack domain"):
+        reason = f"{reason}; active pack"
+    return points, weight, step_boost, pack_member, reason
 
 
-def choose(skills, query, step):
+def choose(skills, query, step, pack_skills, domain):
     ranked = []
     for skill in skills:
         if skill["name"] in META and not asked(skill["name"], query):
             continue
-        points, weight, step_boost, reason = score_skill(skill, query, step)
-        ranked.append((points, weight, step_boost, skill, reason))
+        points, weight, step_boost, pack_member, reason = score_skill(
+            skill, query, step, pack_skills, domain)
+        ranked.append((points, weight, step_boost, pack_member, skill, reason))
     if not ranked:
         die("no eligible skill")
     if all(item[0] == 0 for item in ranked):
         fallback_name = STEP_DEFAULTS.get(step or "", "") or "figure-it-out"
         for index, item in enumerate(ranked):
-            if item[3]["name"] == fallback_name:
-                skill = item[3]
-                ranked[index] = (1, 0, 0, skill, f"no frontmatter overlap; fallback {skill['name']}")
+            if item[4]["name"] == fallback_name:
+                skill = item[4]
+                ranked[index] = (1, 0, 0, item[3], skill, f"no frontmatter overlap; fallback {skill['name']}")
                 break
-    ranked.sort(key=lambda item: (-item[0], -item[1], -item[2], len(item[3]["name"]), item[3]["name"]))
-    points, _weight, _boost, skill, reason = ranked[0]
+    ranked.sort(key=lambda item: (-item[0], -item[1], -item[2], -item[3], len(item[4]["name"]), item[4]["name"]))
+    points, _weight, _boost, pack_member, skill, reason = ranked[0]
     if points <= 0:
         die("could not select a skill")
+    if pack_member and "active pack" not in reason:
+        reason = f"{reason}; preferred by active pack"
     return skill, reason
+
+
+def load_pack(packs_arg, pack_arg):
+    path = Path(packs_arg) if packs_arg else ROOT / ".harness" / "packs.json"
+    if not path.is_file():
+        return set(), ""
+    data = load_json_file(path)
+    name = (pack_arg or data.get("active") or "").strip()
+    if not name:
+        return set(), ""
+    packs = data.get("packs") or {}
+    if name not in packs:
+        die(f"pack {name} is not in {path}")
+    pack = packs[name] or {}
+    skills = {str(item).strip() for item in (pack.get("skills") or []) if str(item).strip()}
+    domain = str(pack.get("domain") or "").strip()
+    return skills, domain
+
+
+def load_json_file(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        die(f"invalid JSON in {path}: {exc}")
+    if not isinstance(data, dict):
+        die(f"{path} must be an object")
+    return data
 
 
 def main(argv):
@@ -220,6 +262,8 @@ def main(argv):
     parser.add_argument("--step", default="", help="pipeline step name")
     parser.add_argument("--labels", default="", help="comma-separated issue labels")
     parser.add_argument("--skills-dir", default="", help="override skills directory")
+    parser.add_argument("--packs", default="", help="path to packs.json")
+    parser.add_argument("--pack", default="", help="pack name; default is the active pack")
     parser.add_argument("task", nargs="*", help="task description")
     args = parser.parse_args(argv)
     if args.json and args.text:
@@ -234,7 +278,8 @@ def main(argv):
         query = (query + " " + args.step.strip()).strip()
     if not query:
         die("usage: pick-skill [--json|--text] [--step NAME] [--labels a,b] [task...]")
-    skill, reason = choose(load_skills(skills_dir), query, args.step.strip())
+    pack_skills, domain = load_pack(args.packs, args.pack.strip())
+    skill, reason = choose(load_skills(skills_dir), query, args.step.strip(), pack_skills, domain)
     payload = {
         "base": "factory-mode",
         "selected": skill["name"],

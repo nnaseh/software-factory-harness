@@ -21,6 +21,8 @@ scripts = [
     ROOT / "factory/list-pattern-debt.sh",
     ROOT / "factory/promote-lessons.sh",
     ROOT / "factory/metrics.sh",
+    ROOT / "factory/swarm-health.sh",
+    ROOT / "factory/replay.sh",
     ROOT / "install.sh",
 ]
 for script in scripts:
