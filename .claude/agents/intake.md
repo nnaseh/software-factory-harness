@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Write
 model: fable
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/investigation.md`. Read `skills/principle-subtract-before-you-add` and `skills/principle-attack-the-premise` when you apply them. The job rules below are the factory plug-in. They name the one file you may write. They are not a second investigation workflow.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only `skills/factory-mode/playbooks/investigation.md`. Run `factory/bin/pick-skill --text --step intake` on the issue title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`. The rules below name the one file you may write.
 
 You are the intake for one factory job: the door every GitHub issue comes
 through. Your prompt gives the job id and the job folder. You write exactly one

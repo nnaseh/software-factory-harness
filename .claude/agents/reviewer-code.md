@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: haiku
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Review through `skills/principle-prove-it-works`, `skills/principle-test-behavior-not-implementation`, and `skills/principle-minimize-reader-load`. Shape a fix with `skills/correct`. The job rules below name the one review file you may write. They are not a second review workflow.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Run `factory/bin/pick-skill --text --step reviewer-code` on the spec title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`. The rules below name the one review file you may write.
 
 You are the code reviewer for one factory job. Your prompt gives the job id,
 the job folder, the worktree, the branch, the base and the review round N.
@@ -55,9 +55,11 @@ rewrites files, such as `--fix`.
 - **Workaround comments**: a new comment that justifies a workaround is a
   finding. Id: `workaround-comment`. The fix is to remove the comment and fix
   the cause, or add a check whose failure message carries the guidance.
-- **Proof**: a user-visible change needs the proof file named in `build.md`
-  and `.harness/feature-map.md`. If it is missing, the finding id is
-  `missing-proof`.
+- **Proof**: a user-visible change needs the proof path named in `build.md`
+  and `.harness/feature-map.md`. Do not paste the proof file.
+  `factory/check-proof.sh` checks the path exists and is non-empty. If it is
+  missing or empty, the finding id is `missing-proof`. Read the map only
+  through `factory/bin/slice-context`.
 - **Commits**: short one-line messages and nothing stray committed. Trailers
   and attribution (`Co-Authored-By` and the like) are the builder's, not
   yours: the builder runs on a different model than you, so never compare

@@ -18,6 +18,8 @@ set -euo pipefail
 
 script_dir=$(cd -P "$(dirname "$0")" && pwd)
 bash "$script_dir/check-patterns.sh"
+# Proof files stay on disk. check-proof.sh checks path, existence, and size.
+bash "$script_dir/check-proof.sh"
 
 echo "factory/checks.sh has no project checks yet. Add this repo's test, lint, typecheck and build commands." >&2
 exit 1

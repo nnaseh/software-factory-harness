@@ -9,3 +9,6 @@ You are working for the operator. The operator is the person this whole run work
 - PR title: `type(scope): subject`.
 - PR body: 40 lines at most, with these `##` headings in this order, empty ones dropped: `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`.
 - Put evidence logs, run histories and long tables in a file or a PR comment, and link to them from the body.
+- Load this file, `SKILL.md` beside it, and one other skill. Run `factory/bin/pick-skill` with the task. Read only the path it prints. Do not open the rest of `skills/`.
+- Proof files under `proof/` are paths. Do not paste their contents. `factory/check-proof.sh` checks that each named path exists and is non-empty.
+- For `.harness/findings.log` and `.harness/feature-map.md`, run `factory/bin/slice-context` and use only that slice.

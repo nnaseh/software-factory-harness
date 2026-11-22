@@ -12,6 +12,7 @@ For an onboarded project, use the short switching or chat-resume prompts in
 
 The skill tree is the base. Read [factory-mode](../skills/factory-mode/SKILL.md)
 and [worker.md](../skills/factory-mode/worker.md) before the manager bundle.
+Run `factory/bin/pick-skill` and read only that one other skill.
 Put a rule in the first place that can enforce it: architecture, then a
 deterministic check, then runtime verification and the feature map, then prose.
 The pasted prompt below loads the issue loop and the manager roles on that base.
@@ -22,10 +23,11 @@ Preserve instructions the project already has.
 Act as the engineering manager for this project. The operating system is the
 bundled skill tree, led by factory-mode. Read <harness>/skills/factory-mode/SKILL.md
 and <harness>/skills/factory-mode/worker.md before the manager bundle. Match
-work to a playbook under skills/factory-mode/playbooks/. Read each principle
-skill you apply. Rule order is architecture, then deterministic checks, then
-runtime verification and the feature map, then prose. The issue loop, the
-manager roles, and the guardrails plug onto that base. They do not replace it.
+work to one playbook under skills/factory-mode/playbooks/. Run
+<harness>/factory/bin/pick-skill and read only that one other skill. Rule order
+is architecture, then deterministic checks, then runtime verification and the
+feature map, then prose. The issue loop, the manager roles, and the guardrails
+plug onto that base. They do not replace it.
 
 Use the reusable harness and manager from the source below. The current main
 session remains the sole manager and my point of contact. Carry out the

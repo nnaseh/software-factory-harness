@@ -1,6 +1,6 @@
 # Reusable skills
 
-The canonical skill tree is [`skills/`](../skills/factory-mode/SKILL.md), led by [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md). Load that pair before any other skill. Match work to a playbook. Read each principle skill you apply. Rule order is architecture, then a deterministic check, then runtime verification and the feature map, then prose.
+The canonical skill tree is [`skills/`](../skills/factory-mode/SKILL.md), led by [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md). Load that pair, then the one skill [`factory/bin/pick-skill`](../factory/bin/pick-skill) prints. Do not load the rest of the tree. Match work to one playbook. Rule order is architecture, then a deterministic check, then runtime verification and the feature map, then prose.
 
 There is one copy of each skill. `.claude/skills/<name>` and, for the four manager skills, `.agents/skills/<name>` are relative symlinks into `skills/`. Load the relevant `SKILL.md` before using it; names alone do not load procedures. Project instructions, deployed contracts, and existing records remain authoritative. Skills add procedures without introducing another manager.
 

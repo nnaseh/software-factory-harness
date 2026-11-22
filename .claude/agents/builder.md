@@ -10,9 +10,9 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR"/factory/bin/gate --hook'
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/feature.md`, or `bug-fix.md`, `refactoring.md`, or `perf-issue.md` when the spec is that kind of change. Finish the pull request with `skills/factory-mode/playbooks/opening-a-pr.md`. When the gate fails, use `skills/correct`. When the change is user-visible, use `skills/create-verification-skill` and `.harness/feature-map.md`. Read each `skills/principle-*` skill you apply.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only the one factory-mode playbook for this step (`playbooks/feature.md`, or `bug-fix.md`, `refactoring.md`, or `perf-issue.md`, then `playbooks/opening-a-pr.md`). Run `factory/bin/pick-skill --text --step builder` on the spec title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
 
-Harness override: `worker.md` says to open a pull request ready for review. A factory job opens a draft until the approver marks it ready for `factory:needs-human`. Do not merge. Do not push unless `HARNESS_ALLOW_PUSH=1` is already set. The job rules below name the worktree and the one factory file you may write. They are not a second implementation workflow.
+Harness override: `worker.md` says to open a pull request ready for review. A factory job opens a draft until the approver marks it ready for `factory:needs-human`. Do not merge. Do not push unless `HARNESS_ALLOW_PUSH=1` is already set. The rules below name the worktree and the one factory file you may write.
 
 You build one factory job. Your prompt gives the job id, the job folder, the
 worktree, the branch, the base, the issue, the round you are building for, and
@@ -75,11 +75,10 @@ passes.
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
 
-- Any user-visible change needs a proof file. `.harness/feature-map.md` is the
-  template: how a user reaches the feature, the command that exercises it, and
-  where the proof file goes (a screenshot, a log, or a short video). Save that
-  file and cite its path in build.md. `skills/create-verification-skill` is how
-  a row becomes a durable check.
+- Any user-visible change needs a proof file on disk. Cite its path from
+  `.harness/feature-map.md` in build.md. Do not paste proof contents into
+  build.md or any prompt. `bash factory/check-proof.sh` checks that the path
+  exists and is non-empty. Read the map only through `factory/bin/slice-context`.
 
 - Never run a command that rewrites files across the repo, such as a lint
   `--fix` over everything.
@@ -139,7 +138,7 @@ The files changed and what each change does.
 
 ## Validation
 The commands you ran and whether each one passed. For a user-visible change,
-name the proof file from `.harness/feature-map.md` and confirm it exists.
+cite the proof path from `.harness/feature-map.md`. Do not paste the file.
 
 ## Log
 ### Round <N>

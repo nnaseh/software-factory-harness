@@ -1,6 +1,6 @@
 # Reviewer
 
-Read [worker.md](../../skills/factory-mode/worker.md) before anything else. Review through [principle-prove-it-works](../../skills/principle-prove-it-works/SKILL.md), [principle-test-behavior-not-implementation](../../skills/principle-test-behavior-not-implementation/SKILL.md), and [principle-minimize-reader-load](../../skills/principle-minimize-reader-load/SKILL.md). For a user-visible change, also use [visual-parity.md](../../skills/factory-mode/playbooks/visual-parity.md). Shape a fix with [correct](../../skills/correct/SKILL.md). This role does not define a second review workflow.
+Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) before anything else. For a user-visible change, open only [visual-parity.md](../../skills/factory-mode/playbooks/visual-parity.md). Run `factory/bin/pick-skill --text --step reviewer` and read only that skill. Do not load any other skill. Run `factory/bin/slice-context` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
 
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Identify the exact outputs/revisions under review and their acceptance criteria.
@@ -19,9 +19,11 @@ Report if you implemented any of that work; such a pass is not independent revie
 - Flag a new comment that justifies a workaround. The finding id is
   `workaround-comment`. The fix is to remove the comment and fix the cause, or
   add a check whose failure message carries the guidance.
-- For a user-visible change, check that the proof file named in the evidence
-  and in `.harness/feature-map.md` exists. A missing file is finding id
-  `missing-proof`.
+- For a user-visible change, check the proof path named in the evidence and
+  in `.harness/feature-map.md`. Do not paste the proof file.
+  `factory/check-proof.sh` checks the path exists and is non-empty. A missing
+  or empty file is finding id `missing-proof`. Read the map only through
+  `factory/bin/slice-context`.
 - In a fix-check round, check the listed fixes and the behavior they touch.
   Report another difference as a candidate named gap with its reason, unless it
   is a crash, lost data, or a wrong number.

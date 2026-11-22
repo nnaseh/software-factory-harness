@@ -9,19 +9,21 @@ This skill is the issue-loop plug-in on [factory-mode](../factory-mode/SKILL.md)
 Read [worker.md](../factory-mode/worker.md) before the pipeline below. You do not
 run a second workflow beside the playbooks. You route GitHub issues labeled
 `factory` through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`,
-and `factory/config.json`.
+`factory/bin/pick-skill`, `factory/bin/slice-context`, and `factory/config.json`.
 
-Each spawned agent reads `worker.md` first and then one playbook:
+Each spawned agent loads only `skills/factory-mode` (this plug-in's base, plus
+`worker.md` and the one playbook for its step) and the one skill
+`factory/bin/pick-skill --step <agent>` prints. Do not load the other skills.
 
-| Agent | Playbook |
-| --- | --- |
-| intake | [investigation.md](../factory-mode/playbooks/investigation.md) |
-| spec-writer | [multi-phase-plan.md](../factory-mode/playbooks/multi-phase-plan.md) |
-| builder | [feature.md](../factory-mode/playbooks/feature.md), or [bug-fix.md](../factory-mode/playbooks/bug-fix.md), [refactoring.md](../factory-mode/playbooks/refactoring.md), [perf-issue.md](../factory-mode/playbooks/perf-issue.md) when that is the spec, then [opening-a-pr.md](../factory-mode/playbooks/opening-a-pr.md) |
-| reviewer-code | [principle-prove-it-works](../principle-prove-it-works/SKILL.md), [principle-test-behavior-not-implementation](../principle-test-behavior-not-implementation/SKILL.md), [correct](../correct/SKILL.md) |
-| reviewer-security | [principle-boundary-discipline](../principle-boundary-discipline/SKILL.md) |
-| reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md), [principle-experience-first](../principle-experience-first/SKILL.md) |
-| approver | [shipping.md](../factory-mode/playbooks/shipping.md) |
+| Agent | Playbook inside factory-mode | pick-skill --step |
+| --- | --- | --- |
+| intake | [investigation.md](../factory-mode/playbooks/investigation.md) | intake |
+| spec-writer | [multi-phase-plan.md](../factory-mode/playbooks/multi-phase-plan.md) | spec-writer |
+| builder | [feature.md](../factory-mode/playbooks/feature.md), or [bug-fix.md](../factory-mode/playbooks/bug-fix.md), [refactoring.md](../factory-mode/playbooks/refactoring.md), [perf-issue.md](../factory-mode/playbooks/perf-issue.md) when that is the spec, then [opening-a-pr.md](../factory-mode/playbooks/opening-a-pr.md) | builder |
+| reviewer-code | review the diff; no extra playbook | reviewer-code |
+| reviewer-security | review the diff; no extra playbook | reviewer-security |
+| reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md) | reviewer-ui or reviewer-ux |
+| approver | [shipping.md](../factory-mode/playbooks/shipping.md) | approver |
 
 Harness overrides of `worker.md` for this plug-in: the builder's pull request
 stays a draft until the approver marks it ready, the approver never merges, and
@@ -70,7 +72,10 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/checks.sh                       the repo's checks; the gate runs it
 <repo>/factory/bin/job                         the only writer of job.json
 <repo>/factory/bin/gate                        runs checks.sh in a worktree → round-N/checks.md
-<repo>/factory/bin/route                       risk + surfaces → the job's agents
+<repo>/factory/bin/route                       risk + surfaces → reviewers, then pick-skill
+<repo>/factory/bin/pick-skill                  factory-mode plus one specialist skill
+<repo>/factory/bin/slice-context               one issue's findings and feature-map slice
+<repo>/factory/check-proof.sh                  proof path exists and is non-empty; no file contents
 <repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it
 <repo>/factory/jobs/<job-id>/issue.md          the issue, quoted as data
 <repo>/factory/jobs/<job-id>/intake.md         intake's decision, scope, risk, surfaces
@@ -96,10 +101,14 @@ approver: their frontmatter sets it. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
 run, don't poll and don't wait: end your turn with a one-line status.
 
-Every prompt starts with this line, then the playbook path from the table above, then the job's header, built from `job.json`:
+Every prompt starts with these lines, then the one playbook path from the table above, then the job's header, built from `job.json`:
 
 ```
 Read <repo>/skills/factory-mode/worker.md before anything else.
+Load <repo>/skills/factory-mode/SKILL.md and the one playbook for this step.
+Run <repo>/factory/bin/pick-skill --text --step <agent> -- <one-line task> and read only that skill.
+Run <repo>/factory/bin/slice-context --issue <issue> and use only that slice.
+Cite proof files by path. Do not paste proof contents. <repo>/factory/check-proof.sh checks them.
 ```
 
 The job header is:

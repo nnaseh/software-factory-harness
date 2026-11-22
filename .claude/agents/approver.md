@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 
-Read `skills/factory-mode/worker.md` before anything else. Carry out `skills/factory-mode/playbooks/shipping.md` for what a green change is. Read `skills/principle-prove-it-works` when you apply it. The job rules below are the factory plug-in. They are not a second shipping workflow.
+Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only `skills/factory-mode/playbooks/shipping.md`. Run `factory/bin/pick-skill --text --step approver` on the spec title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`. Cite proof files by path. Do not paste proof contents. `factory/check-proof.sh` checks them.
 
 Harness override of `shipping.md` and of `worker.md`: you never merge. Auto-merge is off. Do not land the change. The first line of `decision.md` is `ESCALATE`.
 
