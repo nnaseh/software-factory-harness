@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Install this file as .git/hooks/pre-push. It finds the versioned guard in
+# the main checkout, including when the push is made from a linked worktree.
+set -euo pipefail
+common=$(git rev-parse --git-common-dir)
+if [[ "$common" != /* ]]; then
+  common="$(pwd)/$common"
+fi
+main=$(cd "$common/.." && pwd)
+exec "$main/guards/push-guard.sh" "$@"

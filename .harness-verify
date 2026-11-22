@@ -1,0 +1,2 @@
+# Shared gate. factory/bin/gate and .claude/hooks/stop-verify.sh both run this command.
+bash factory/checks.sh

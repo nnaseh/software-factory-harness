@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "project",
+  "template": true,
+  "id": "PROJECT_ID",
+  "status": "UNCONFIGURED",
+  "root": null,
+  "objective": null,
+  "platform": null,
+  "authority": {
+    "instructions": null,
+    "requirements": null,
+    "tasks": null,
+    "evidence": null,
+    "checkpoint": null
+  },
+  "roles": ["explorer", "implementer", "reviewer"],
+  "profiles": [],
+  "concurrency_limit": null,
+  "retry_policy": {
+    "max_attempts_per_episode": 2,
+    "source": "default; replace with the existing project policy when present"
+  },
+  "commit_policy": {
+    "checkpoint_commits": "user",
+    "source": "default: each commit needs the user's instruction"
+  },
+  "acceptance_criteria": [],
+  "capability_proofs": [],
+  "budgets": {
+    "wall_seconds": null,
+    "storage_bytes": null,
+    "agent_usage": null
+  },
+  "source_bundle": {
+    "repository": null,
+    "revision": null,
+    "files": []
+  }
+}

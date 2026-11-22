@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "handoff",
+  "template": true,
+  "id": "HANDOFF_ID",
+  "task_id": "TASK_ID",
+  "worker": {
+    "id": null,
+    "platform": null,
+    "invocation_ref": null
+  },
+  "status": "NOT_RUN",
+  "input_revisions": [],
+  "outputs": [],
+  "checks": [],
+  "assumptions": [],
+  "blockers": [],
+  "shared_requests": [],
+  "next_action": null
+}

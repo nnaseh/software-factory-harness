@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "kind": "task",
+  "template": true,
+  "id": "TASK_ID",
+  "goal": null,
+  "role": "implementer",
+  "owner": null,
+  "status": "planned",
+  "phase": null,
+  "feature_rows": [],
+  "dependencies": [],
+  "inputs": [],
+  "owned_paths": [],
+  "acceptance_criteria": [],
+  "resource_limits": {
+    "wall_seconds": null
+  },
+  "attempts": [],
+  "evidence": [],
+  "review": {
+    "required_independent": true,
+    "policy_source": "default: independent review required",
+    "reviewer_id": null,
+    "independent": false,
+    "verdict": "NOT_RUN",
+    "evidence": []
+  },
+  "named_gaps": [],
+  "gap_decision": null,
+  "next_action": null
+}

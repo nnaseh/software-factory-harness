@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Guardrail tests. Fixtures live under /tmp and are removed on exit.
+# Does not push the harness and does not install into a real project repo.
+set -euo pipefail
+
+HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
+GUARD="$HARNESS/guards/push-guard.sh"
+tmp=$(mktemp -d /tmp/factory-harness-test.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$*"; }
+
+# 1. Block when the allow variable is unset.
+set +e
+block_out=$(env -u HARNESS_ALLOW_PUSH "$GUARD" </dev/null 2>&1)
+block_code=$?
+set -e
+[[ "$block_code" -ne 0 ]] || fail "unset guard exited 0"
+grep -q 'push blocked' <<<"$block_out" || fail "unset guard did not say push blocked"
+pass "1 push blocked when HARNESS_ALLOW_PUSH is unset ($block_out)"
+
+# 2. Report that a push would be allowed. Do not push.
+set +e
+allow_out=$(HARNESS_ALLOW_PUSH=1 "$GUARD" </dev/null 2>&1)
+allow_code=$?
+set -e
+[[ "$allow_code" -eq 0 ]] || fail "allow guard exited $allow_code: $allow_out"
+grep -q 'would be allowed' <<<"$allow_out" || fail "allow guard did not report it would allow a push"
+pass "2 push would be allowed when HARNESS_ALLOW_PUSH=1 ($allow_out)"
+
+# Direct pushes to main stay blocked even when the variable is set.
+set +e
+main_out=$(printf 'refs/heads/main aaaa refs/heads/main bbbb\n' | HARNESS_ALLOW_PUSH=1 "$GUARD" origin nowhere 2>&1)
+main_code=$?
+set -e
+[[ "$main_code" -ne 0 ]] || fail "push to main was allowed"
+grep -q 'direct push' <<<"$main_out" || fail "main push was not named: $main_out"
+pass "2b direct push to main stays blocked"
+
+# 3. Approver config and instructions: no auto-merge, needs-human required.
+python3 - "$HARNESS" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+cfg = json.loads((root / "factory/config.json").read_text())
+assert cfg["auto_merge"] is False, cfg.get("auto_merge")
+assert cfg["human_merge_required"] is True
+assert cfg["labels"]["needs_human"] == "factory:needs-human"
+assert "merge_method" not in cfg, cfg.get("merge_method")
+files = [
+    root / ".claude/agents/approver.md",
+    root / ".claude/skills/factory/SKILL.md",
+    root / "factory/bin/job",
+    root / "factory/GUARDRAILS.md",
+    root / "factory/config.json",
+]
+banned = ("gh pr merge", 'gh("pr", "merge"', "merge_method")
+for path in files:
+    text = path.read_text()
+    assert "factory:needs-human" in text, path
+    for bad in banned:
+        assert bad not in text, (path, bad)
+approver = (root / ".claude/agents/approver.md").read_text()
+assert "ESCALATE" in approver
+assert "APPROVE" not in approver
+skill = (root / ".claude/skills/factory/SKILL.md").read_text()
+assert "never merges" in skill
+print("approver has no auto-merge; factory:needs-human is required")
+PY
+pass "3 approver has no auto-merge and factory:needs-human is required"
+
+# 4. No remotes on the harness.
+[[ -z "$(git -C "$HARNESS" remote)" ]] || fail "harness has a remote: $(git -C "$HARNESS" remote)"
+pass "4 git remote is empty"
+
+# 5. Gate runs a placeholder checks.sh in a throwaway repo.
+gate="$tmp/gate"
+mkdir -p "$gate/factory/bin" "$gate/factory/jobs/001-placeholder/round-1"
+cp "$HARNESS/factory/bin/gate" "$gate/factory/bin/gate"
+cp "$HARNESS/factory/config.json" "$gate/factory/config.json"
+cat > "$gate/factory/checks.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "placeholder checks ok"
+exit 0
+EOF
+chmod +x "$gate/factory/checks.sh" "$gate/factory/bin/gate"
+python3 - "$gate" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+job = {"worktree": str(root), "round": 1}
+(root / "factory/jobs/001-placeholder/job.json").write_text(json.dumps(job))
+PY
+git -C "$gate" init -b main >/dev/null
+git -C "$gate" add factory
+git -C "$gate" commit -m "placeholder gate fixture" >/dev/null
+git -C "$gate" update-ref refs/remotes/origin/main HEAD
+[[ -z "$(git -C "$gate" remote)" ]] || fail "gate fixture grew a remote"
+set +e
+gate_out=$(python3 "$gate/factory/bin/gate" 001-placeholder 2>&1)
+gate_code=$?
+set -e
+[[ "$gate_code" -eq 0 ]] || fail "gate exited $gate_code: $gate_out"
+grep -q 'GATE: PASS' <<<"$gate_out" || fail "gate did not pass: $gate_out"
+grep -q 'GATE: PASS' "$gate/factory/jobs/001-placeholder/round-1/checks.md" || fail "checks.md missing PASS"
+pass "5 gate ran placeholder checks.sh ($gate_out)"
+
+# The unfilled template checks fail closed.
+set +e
+bash "$HARNESS/factory/checks.sh" >/dev/null 2>&1
+template_code=$?
+set -e
+[[ "$template_code" -eq 1 ]] || fail "template checks.sh exited $template_code, expected 1"
+pass "5b template checks.sh exits 1 until the target fills it in"
+
+# Installer: dirty worktree is refused. Clean fixture gets factory/baseline and no push.
+dirty="$tmp/dirty"
+mkdir -p "$dirty"
+git -C "$dirty" init -b main >/dev/null
+git -C "$dirty" commit --allow-empty -m "init" >/dev/null
+echo "x" > "$dirty/untracked.txt"
+set +e
+dirty_out=$(bash "$HARNESS/install.sh" "$dirty" 2>&1)
+dirty_code=$?
+set -e
+[[ "$dirty_code" -ne 0 ]] || fail "install ran on a dirty worktree: $dirty_out"
+grep -q 'dirty worktree' <<<"$dirty_out" || fail "dirty refusal did not say why: $dirty_out"
+[[ ! -e "$dirty/.claude" ]] || fail "dirty install copied .claude"
+pass "install refused a dirty worktree"
+
+clean="$tmp/clean"
+bare="$tmp/bare.git"
+mkdir -p "$clean"
+git -C "$clean" init -b main >/dev/null
+git -C "$clean" commit --allow-empty -m "init" >/dev/null
+bash "$HARNESS/install.sh" "$clean" >/dev/null
+[[ "$(git -C "$clean" branch --show-current)" == "factory/baseline" ]] || fail "branch is $(git -C "$clean" branch --show-current)"
+[[ -f "$clean/.claude/agents/approver.md" ]] || fail "approver was not copied"
+[[ -f "$clean/factory/config.json" ]] || fail "config was not copied"
+[[ -x "$clean/.git/hooks/pre-push" ]] || fail "pre-push hook was not installed"
+[[ -z "$(git -C "$clean" status --porcelain)" ]] || fail "install left a dirty tree"
+[[ -z "$(git -C "$clean" remote)" ]] || fail "install added a remote"
+grep -q 'factory:needs-human' "$clean/.claude/agents/approver.md" || fail "installed approver lost the label"
+if grep -n -E 'git push|git remote add' "$HARNESS/install.sh"; then
+  fail "install.sh contains a push or remote add"
+fi
+pass "install on a clean fixture committed factory/baseline and did not push"
+
+# The installed hook blocks a real git push to a local bare repo.
+git init --bare -b main "$bare" >/dev/null 2>&1
+git -C "$clean" remote add origin "$bare"
+set +e
+push_out=$(env -u HARNESS_ALLOW_PUSH git -C "$clean" push -u origin HEAD 2>&1)
+push_code=$?
+set -e
+[[ "$push_code" -ne 0 ]] || fail "git push was not blocked: $push_out"
+[[ -z "$(git --git-dir="$bare" show-ref)" ]] || fail "blocked push still updated the bare repo"
+grep -q 'push blocked' <<<"$push_out" || fail "git push output did not come from the guard: $push_out"
+pass "installed pre-push hook blocked git push ($push_out)"
+
+# A non-fast-forward update is blocked even when the variable is set.
+new=$(git -C "$clean" rev-parse HEAD)
+old=$(git -C "$clean" rev-parse HEAD~1)
+set +e
+ff_out=$(cd "$clean" && printf 'refs/heads/factory/job %s refs/heads/factory/job %s\n' "$old" "$new" | HARNESS_ALLOW_PUSH=1 "$clean/guards/push-guard.sh" origin nowhere 2>&1)
+ff_code=$?
+set -e
+[[ "$ff_code" -ne 0 ]] || fail "non-fast-forward push was allowed: $ff_out"
+grep -q 'non-fast-forward' <<<"$ff_out" || fail "non-fast-forward reason missing: $ff_out"
+pass "non-fast-forward push blocked with HARNESS_ALLOW_PUSH=1"
+
+# A new factory branch would be allowed, and this check does not push.
+tip=$(git -C "$clean" rev-parse HEAD)
+set +e
+new_out=$(cd "$clean" && printf 'refs/heads/factory/job %s refs/heads/factory/job 0000000000000000000000000000000000000000\n' "$tip" | HARNESS_ALLOW_PUSH=1 "$clean/guards/push-guard.sh" origin nowhere 2>&1)
+new_code=$?
+set -e
+[[ "$new_code" -eq 0 ]] || fail "new factory branch was blocked: $new_out"
+grep -q 'would be allowed' <<<"$new_out" || fail "new branch did not report would be allowed: $new_out"
+[[ -z "$(git --git-dir="$bare" show-ref)" ]] || fail "allow check updated the bare repo"
+pass "new factory branch would be allowed and was not pushed"
+
+python3 -m py_compile "$HARNESS/factory/bin/job" "$HARNESS/factory/bin/gate" "$HARNESS/factory/bin/route"
+pass "factory python scripts compile"
+
+echo "ALL PASS"

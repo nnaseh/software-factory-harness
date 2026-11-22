@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "kind": "feature_map",
+  "template": true,
+  "id": "FEATURE_MAP_ID",
+  "project_id": "PROJECT_ID",
+  "updated_at": null,
+  "source": null,
+  "gates": {
+    "map": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "foundation": {
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    "scaffold": {
+      "status": "NOT_RUN",
+      "evidence": []
+    }
+  },
+  "rows": []
+}

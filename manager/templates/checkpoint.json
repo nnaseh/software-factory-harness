@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "kind": "checkpoint",
+  "template": true,
+  "id": "CHECKPOINT_ID",
+  "project_id": "PROJECT_ID",
+  "updated_at": null,
+  "authority": {},
+  "active_tasks": [],
+  "failure_episodes": [],
+  "decisions": [],
+  "blockers": [],
+  "next_actions": [],
+  "archive": []
+}

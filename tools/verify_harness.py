@@ -1,0 +1,49 @@
+"""Check this harness template: hook syntax, in-repo redaction, and the shared gate."""
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import tomllib
+
+ROOT = Path(__file__).resolve().parent.parent
+bash = shutil.which("bash")
+assert bash, "Bash is required"
+
+scripts = [
+    ROOT / ".claude/hooks/deny-dangerous.sh",
+    ROOT / ".claude/hooks/stop-verify.sh",
+    ROOT / ".claude/hooks/redact.sh",
+    ROOT / "guards/push-guard.sh",
+    ROOT / "guards/pre-push",
+    ROOT / "factory/checks.sh",
+    ROOT / "install.sh",
+]
+for script in scripts:
+    subprocess.run([bash, "-n", str(script)], check=True, capture_output=True, text=True)
+
+settings_path = ROOT / ".claude/settings.json"
+settings = json.loads(settings_path.read_text(encoding="utf-8"))
+settings_text = settings_path.read_text(encoding="utf-8")
+assert ".claude/hooks/redact.sh" in settings_text, "PostToolUse must call the in-repo redactor"
+assert ".grok/hooks/redact.sh" not in settings_text, "settings must not call a redactor outside the repo"
+assert "deny-dangerous.sh" in settings_text
+assert "stop-verify.sh" in settings_text
+assert "hooks" in settings
+
+tomllib.loads((ROOT / ".grok/config.toml").read_text(encoding="utf-8"))
+
+verify_lines = [
+    line.strip() for line in (ROOT / ".harness-verify").read_text(encoding="utf-8").splitlines()
+    if line.strip() and not line.strip().startswith("#")
+]
+assert verify_lines == ["bash factory/checks.sh"], verify_lines
+stop = (ROOT / ".claude/hooks/stop-verify.sh").read_text(encoding="utf-8")
+gate = (ROOT / "factory/bin/gate").read_text(encoding="utf-8")
+assert "factory/checks.sh" in stop, "stop-verify must run factory/checks.sh"
+assert 'FACTORY / "checks.sh"' in gate, "gate must run factory/checks.sh"
+
+deny = (ROOT / ".claude/hooks/deny-dangerous.sh").read_text(encoding="utf-8")
+for needle in ("HARNESS_ALLOW_PUSH", "--yolo", "--always-approve", "--dangerously-", "bypassPermissions", "auth.json", "find-", ".env"):
+    assert needle in deny, needle
+
+print("PASS: hook syntax, in-repo redact hook, and shared factory/checks.sh gate.")

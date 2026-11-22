@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "evidence",
+  "template": true,
+  "id": "EVIDENCE_ID",
+  "task_id": "TASK_ID",
+  "gate": "tool_qualification",
+  "status": "NOT_RUN",
+  "kind_categories": [],
+  "input_revisions": [],
+  "outputs": [],
+  "checks": [],
+  "metrics": [],
+  "created_at": null,
+  "method": null,
+  "limitations": []
+}
