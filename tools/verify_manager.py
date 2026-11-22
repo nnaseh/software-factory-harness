@@ -252,6 +252,9 @@ def verify_package(root):
         path = root / ".agents" / "skills" / name / "SKILL.md"
         if not path.is_file():
             continue
+        canonical = root / "skills" / name / "SKILL.md"
+        if not canonical.is_file() or path.resolve() != canonical.resolve():
+            errors.append(f"{name}: discovery path is not the canonical skills/{name} tree")
         content = path.read_text(encoding="utf-8")
         header = re.match(r"\A---\n(.*?)\n---(?:\n|$)", content, re.DOTALL)
         description = re.search(r"^description: *([^\n]*)$", header[1], re.MULTILINE) if header else None

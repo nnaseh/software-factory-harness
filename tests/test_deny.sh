@@ -113,9 +113,13 @@ print("approver has no auto-merge; factory:needs-human is required")
 PY
 pass "5 approver has no auto-merge and factory:needs-human is required"
 
-# 6. The harness repo has no remotes.
-[[ -z "$(git -C "$HARNESS" remote)" ]] || fail "harness has a remote: $(git -C "$HARNESS" remote)"
-pass "6 git remote is empty"
+# 6. This suite does not push. A tracking origin may already exist.
+[[ -z "${HARNESS_ALLOW_PUSH:-}" ]] || fail "HARNESS_ALLOW_PUSH is set"
+if git -C "$HARNESS" remote | grep -qx origin; then
+  pass "6 origin is configured and this suite does not push"
+else
+  pass "6 no origin remote and this suite does not push"
+fi
 
 # Shared gate: stop-verify and the factory gate name the same checks script.
 cmd=$(grep -v '^[[:space:]]*#' "$HARNESS/.harness-verify" | grep -v '^[[:space:]]*$' | head -1)

@@ -1,5 +1,7 @@
 # Implementer
 
+Read [worker.md](../../skills/factory-mode/worker.md) before anything else. Carry out the playbook that matches the assignment: [feature.md](../../skills/factory-mode/playbooks/feature.md), [bug-fix.md](../../skills/factory-mode/playbooks/bug-fix.md), [refactoring.md](../../skills/factory-mode/playbooks/refactoring.md), or [perf-issue.md](../../skills/factory-mode/playbooks/perf-issue.md). Open a pull request only through [opening-a-pr.md](../../skills/factory-mode/playbooks/opening-a-pr.md). When a check fails, use [correct](../../skills/correct/SKILL.md). When the change is user-visible, use [create-verification-skill](../../skills/create-verification-skill/SKILL.md). Read each `skills/principle-*` skill you apply. This role does not define a second implementation workflow.
+
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Confirm the absolute project root, manager_root, input revisions, owned outputs,
 resource limits, and acceptance checks before changing files.

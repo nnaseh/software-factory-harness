@@ -69,8 +69,61 @@ for path in sorted(SKILLS.rglob("*.md")):
             continue
         errors.append(f"{path.relative_to(ROOT)}: missing skill link {raw}")
 
+BASE = {
+    "architect", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
+    "correct", "create-formal-verification-skill", "create-verification-skill",
+    "factory-help", "factory-mode", "factory-setup", "figure-it-out", "how",
+    "in-your-own-words", "interrogate", "ketchup-video", "ketchup",
+    "maintain-formal-verification-skill", "maintain-verification-skill", "make-bot-ui",
+    "no-comments", "principle-attack-the-premise", "principle-boundary-discipline",
+    "principle-build-the-lever", "principle-encode-lessons-in-structure",
+    "principle-exhaust-the-design-space", "principle-experience-first",
+    "principle-explain-the-number", "principle-fix-root-causes",
+    "principle-foundational-thinking", "principle-guard-the-context-window",
+    "principle-laziness-protocol", "principle-make-operations-idempotent",
+    "principle-migrate-callers-then-delete-legacy-apis", "principle-minimize-reader-load",
+    "principle-model-the-domain", "principle-never-block-on-the-human",
+    "principle-outcome-oriented-execution", "principle-prove-it-works",
+    "principle-redesign-from-first-principles",
+    "principle-separate-before-serializing-shared-state",
+    "principle-sequence-verifiable-units", "principle-subtract-before-you-add",
+    "principle-test-behavior-not-implementation", "principle-type-system-discipline",
+    "recall", "reflect", "sharpen", "show-me-your-work", "statechart", "swarm", "tdd",
+    "teach", "technical-writing", "typescript-best-practices", "unslop", "why",
+}
+HARNESS_SKILLS = {
+    "factory", "project-memory", "engineering-evidence", "engineering-reporting",
+    "engineering-change",
+}
+MANAGER_SKILLS = HARNESS_SKILLS - {"factory"}
+found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
+if found != BASE | HARNESS_SKILLS:
+    errors.append(
+        "skill tree mismatch: missing "
+        + ", ".join(sorted((BASE | HARNESS_SKILLS) - found))
+        + "; unexpected "
+        + ", ".join(sorted(found - BASE - HARNESS_SKILLS))
+    )
+
+def same_tree(link, canonical):
+    return link.is_symlink() and link.resolve() == canonical.resolve()
+
+claude = ROOT / ".claude" / "skills"
+for name in sorted(found):
+    link = claude / name
+    if not same_tree(link, SKILLS / name):
+        errors.append(f".claude/skills/{name} is not a symlink to skills/{name}")
+agents = ROOT / ".agents" / "skills"
+for name in sorted(MANAGER_SKILLS):
+    link = agents / name
+    if not same_tree(link, SKILLS / name):
+        errors.append(f".agents/skills/{name} is not a symlink to skills/{name}")
+factory_link = claude / "factory"
+if factory_link.exists() and (agents / "factory").exists():
+    errors.append("factory skill is duplicated under .agents/skills")
+
 print(f"skills: {count}")
 if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)
-print("PASS: bundled skill frontmatter and links")
+print("PASS: bundled skill frontmatter, links, and one skill tree")

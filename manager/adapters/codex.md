@@ -1,6 +1,6 @@
 # Codex adapter
 
-Use the current Codex conversation as the manager. Read `../CORE.md` and the target project's instruction files before assigning work. This adapter supplies execution bindings; the common manager owns workflow and acceptance rules.
+Use the current Codex conversation as the manager. Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) first, then `../CORE.md` and the target project's instruction files before assigning work. Workers inherit that same worker file and the playbook their role names. This adapter supplies execution bindings; the common manager owns workflow and acceptance rules.
 
 For platform switches and chat resumes, follow [HANDOFF.md](../HANDOFF.md) before
 dispatching work. Explicitly read the deployed bundle and current checkpoint;

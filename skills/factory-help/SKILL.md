@@ -37,7 +37,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-1. Install with `install.sh`, by hand, one repo at a time. It copies `skills/` into `.claude/skills`. It does not push.
+1. Install with `install.sh`, by hand, one repo at a time. It copies the `skills/` tree into the target and keeps `.claude/skills` as links to that tree. It does not push.
 2. Run [`/factory-setup`](../factory-setup/SKILL.md). Per-role model files are skipped outside Cursor. Claude Code delegates with `--agents`. Grok runs one worker in the worktree. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/factory-mode`, a goal, and a check that can pass or fail.
 

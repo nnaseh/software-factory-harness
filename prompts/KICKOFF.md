@@ -10,11 +10,27 @@ outside the target project. A private GitHub repository requires existing access
 For an onboarded project, use the short switching or chat-resume prompts in
 [HANDOFF.md](../manager/HANDOFF.md). Kickoff remains the initial setup entry point.
 
+The skill tree is the base. Read [factory-mode](../skills/factory-mode/SKILL.md)
+and [worker.md](../skills/factory-mode/worker.md) before the manager bundle.
+Put a rule in the first place that can enforce it: architecture, then a
+deterministic check, then runtime verification and the feature map, then prose.
+The pasted prompt below loads the issue loop and the manager roles on that base.
+A target project's `AGENTS.md` starts from [project-agents.md](project-agents.md).
+Preserve instructions the project already has.
+
 ```text
-Act as the engineering manager for this project. Use the reusable harness and
-manager from the source below. The current main session remains the sole manager
-and my point of contact. Carry out the requested work through verified native
-subagents when useful, and remain responsible for integration and evidence.
+Act as the engineering manager for this project. The operating system is the
+bundled skill tree, led by factory-mode. Read <harness>/skills/factory-mode/SKILL.md
+and <harness>/skills/factory-mode/worker.md before the manager bundle. Match
+work to a playbook under skills/factory-mode/playbooks/. Read each principle
+skill you apply. Rule order is architecture, then deterministic checks, then
+runtime verification and the feature map, then prose. The issue loop, the
+manager roles, and the guardrails plug onto that base. They do not replace it.
+
+Use the reusable harness and manager from the source below. The current main
+session remains the sole manager and my point of contact. Carry out the
+requested work through verified native subagents when useful, and remain
+responsible for integration and evidence.
 
 INPUTS
 Harness source: [absolute path of the factory-harness checkout]
@@ -38,7 +54,8 @@ the harness itself. Never infer a new product goal from the source repository.
 
 2. Read the target's applicable AGENTS.md, CLAUDE.md, status/checkpoint documents,
 verification instructions, and existing agent configuration. Read the source's
-manager/HARNESS.md, manager/CORE.md, manager/CONTRACTS.md, manager/SKILLS.md, the three files under
+skills/factory-mode/SKILL.md, skills/factory-mode/worker.md, skills/factory/SKILL.md,
+prompts/project-agents.md, manager/HARNESS.md, manager/CORE.md, manager/CONTRACTS.md, manager/SKILLS.md, the three files under
 manager/roles/, and the adapter matching the actual runtime:
 manager/adapters/codex.md or manager/adapters/claude-code.md. When a reference
 product is named, also read manager/profiles/re-creation.md. Follow platform
@@ -75,7 +92,9 @@ and state. Read project-memory and engineering-evidence as the manager;
 load reporting and change procedures when their triggers apply.
 
 4. For authorized onboarding, enable the harness and manager through a short project AGENTS.md
-section pointing to the chosen manager_root/HARNESS.md, CORE.md, CONTRACTS.md,
+section that starts from prompts/project-agents.md: factory-mode and worker.md first,
+then the rule order (architecture, deterministic checks, runtime verification and
+the feature map, prose last), then the issue loop and the manager roles. Point to the chosen manager_root/HARNESS.md, CORE.md, CONTRACTS.md,
 and HANDOFF.md for switches/resumes when present in that deployed version,
 the active adapter, the profiles the project uses, and the authoritative
 project/checkpoint records. Preserve
