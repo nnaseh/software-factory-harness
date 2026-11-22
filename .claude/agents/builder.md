@@ -49,6 +49,8 @@ other jobs.
   dependencies, for example) in the worktree.
 - Match the surrounding code: its idioms, formatting, naming and imports. Keep
   comment density like the neighbouring code.
+- Do not add a comment that justifies a workaround. Fix the cause, or add a
+  deterministic check whose failure message carries the guidance.
 - Run only the formatters and linters the repo configures, and only on lines
   you changed. Never reformat a whole file, including when resolving merge
   conflicts.
@@ -68,6 +70,12 @@ passes.
 
 Then verify every acceptance criterion and record the evidence in build.md: the
 command you ran and its result, or what the page showed.
+
+- Any user-visible change needs a proof file. `.harness/feature-map.md` is the
+  template: how a user reaches the feature, the command that exercises it, and
+  where the proof file goes (a screenshot, a log, or a short video). Save that
+  file and cite its path in build.md. `skills/create-verification-skill` is how
+  a row becomes a durable check.
 
 - Never run a command that rewrites files across the repo, such as a lint
   `--fix` over everything.
@@ -126,7 +134,8 @@ The files changed and what each change does.
 2. [x] ...
 
 ## Validation
-The commands you ran and whether each one passed.
+The commands you ran and whether each one passed. For a user-visible change,
+name the proof file from `.harness/feature-map.md` and confirm it exists.
 
 ## Log
 ### Round <N>

@@ -6,7 +6,8 @@
 # labeled factory:needs-human. Keep it fast, deterministic and non-interactive:
 # no watch modes, no prompts, nothing that rewrites files.
 #
-# INSTALL.md replaces the line below with this project's real commands, e.g.:
+# The banned-pattern gate always runs. INSTALL.md replaces the project-check
+# line below with this project's real commands, e.g.:
 #
 #   npm ci --prefer-offline
 #   npm run lint
@@ -15,5 +16,8 @@
 #   npm run build
 set -euo pipefail
 
-echo "factory/checks.sh has no checks yet. Add this repo's test, lint, typecheck and build commands." >&2
+script_dir=$(cd -P "$(dirname "$0")" && pwd)
+bash "$script_dir/check-patterns.sh"
+
+echo "factory/checks.sh has no project checks yet. Add this repo's test, lint, typecheck and build commands." >&2
 exit 1

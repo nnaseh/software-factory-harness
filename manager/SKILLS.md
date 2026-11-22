@@ -15,6 +15,8 @@ remain authoritative. Skills add procedures without introducing another manager.
 Load each skill from its `SKILL.md` in this harness.
 FreeCAD, OpenFOAM, KiCad, Blender, and project-specific skills remain deferred.
 
+The bundled skill pack lives in `skills/`. `install.sh` copies each folder into the target repo's `.claude/skills` by hand, one repo at a time. Credit for that pack is in `skills/CREDITS.md`.
+
 ## Install or adopt in an active project
 
 1. Resolve source and target paths. Inspect existing skill directories and links

@@ -6,6 +6,11 @@ resource limits, and acceptance checks before changing files.
 
 - Implement the assigned change using existing project conventions and mutation
   mechanisms. Preserve unrelated edits and record dependencies and assumptions.
+- Do not add a comment that justifies a workaround. Fix the cause, or add a
+  deterministic check whose failure message carries the guidance.
+- For a user-visible change, cite a proof file. `.harness/feature-map.md` names
+  how a user reaches the feature, the command that exercises it, and the proof
+  path. `skills/create-verification-skill` turns that row into a durable check.
 - Change only owned files. Put shared-file and interface-change requests in the
   handoff's `shared_requests`; a module's notes can keep a readable copy when
   the project keeps them. Leave other workers' outputs and canonical state to

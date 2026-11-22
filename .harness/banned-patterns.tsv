@@ -1,0 +1,6 @@
+# regex	glob	message
+# Edit rows in place. factory/check-patterns.sh applies them to the diff against the base branch.
+# factory/list-pattern-debt.sh lists matches already in the tree. It does not edit files.
+(time\.sleep|asyncio\.sleep|Thread\.sleep|setTimeout|setInterval)[[:space:]]*\(	*	Do not use a sleep or a timer as a timing workaround. Wait on the condition that is actually ready, or add a deterministic check.
+TODO([ :])+hack	*	Do not leave a TODO hack. Fix the cause, or add a check whose failure message says what to do.
+(it|test|describe)\.skip[[:space:]]*\(|[[:space:]]xit[[:space:]]*\(|[[:space:]]xdescribe[[:space:]]*\(|@pytest\.mark\.skip	*	Do not disable a test. Fix the test or the behavior it covers so the gate can fail for real.

@@ -16,7 +16,18 @@ Explorer, implementer, and reviewer (`manager/roles/`) are the coordination laye
 
 The approver never merges. Every job ends as a ready pull request labeled `factory:needs-human`. The owner merges.
 
-`factory/checks.sh` is the shared gate. `factory/bin/gate` runs it before review and again before the handoff. The Stop hook (`.claude/hooks/stop-verify.sh`) runs the same command from `.harness-verify`. Fill in `factory/checks.sh` with this repo's test, lint, typecheck, and build. Done means those checks passed.
+`factory/checks.sh` is the shared gate. It runs `factory/check-patterns.sh` on the diff against the base branch, then this repo's own test, lint, typecheck, and build. `factory/bin/gate` runs it before review and again before the handoff. The Stop hook (`.claude/hooks/stop-verify.sh`) runs the same command from `.harness-verify`. Fill in the project-check section of `factory/checks.sh`. Done means those checks passed.
+
+## Where a rule goes
+
+Put a rule in the first place that can enforce it.
+
+1. Remove the mistake with an API, structure, or refactor. For example, separate folders that a dependency check forbids importing between.
+2. Catch it with a deterministic check: a lint rule, a type check, a test, or a gate pattern in `.harness/banned-patterns.tsv`.
+3. Verify behavior at runtime: run the feature and save proof. `.harness/feature-map.md` names how a user reaches it, the command to exercise it, and the proof file.
+4. Prose rules or skills, only for judgment calls nothing else can catch.
+
+A repeated review correction must become a check, not another line in AGENTS.md or CLAUDE.md. Reviewers tag each finding with an id and append it to `.harness/findings.log`. `factory/promote-lessons.sh` prints `make this a check` when an id has been seen twice. The approver adds a `factory:needs-human` note that proposes a banned-pattern row or a test. It does not edit the rules and it does not merge.
 
 ## Guardrails
 
@@ -28,4 +39,6 @@ When the owner asks, one target:
 
 `/Users/zmac/Documents/AI_Projects/factory-harness/install.sh /absolute/path/to/repo`
 
-The script refuses a dirty worktree, refuses a public GitHub repo, creates the local branch `factory/baseline`, copies the harness onto it, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push.
+The script refuses a dirty worktree, refuses a public GitHub repo, creates the local branch `factory/baseline`, copies the harness onto it, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push. Skills in `skills/` are copied into that repo's `.claude/skills`.
+
+Bundled skills in `skills/` come from Lauren Tan's pstack (cursor/plugins).

@@ -53,7 +53,7 @@ fi
 
 stamp=$(date +%Y%m%d%H%M%S)
 backup="$TARGET/factory-harness-backup/$stamp"
-for rel in .claude factory guards manager tools prompts .agents .grok; do
+for rel in .claude factory guards manager tools prompts .agents .grok .harness; do
   if [[ -e "$TARGET/$rel" ]]; then
     mkdir -p "$backup/$rel"
     cp -R "$TARGET/$rel/." "$backup/$rel/"
@@ -64,7 +64,7 @@ if [[ -f "$TARGET/.harness-verify" ]]; then
   cp "$TARGET/.harness-verify" "$backup/.harness-verify"
 fi
 
-mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok"
+mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok" "$TARGET/.harness" "$TARGET/.claude/skills"
 cp -R "$HARNESS/.claude/." "$TARGET/.claude/"
 cp -R "$HARNESS/factory/." "$TARGET/factory/"
 cp -R "$HARNESS/guards/." "$TARGET/guards/"
@@ -73,9 +73,13 @@ cp -R "$HARNESS/tools/." "$TARGET/tools/"
 cp -R "$HARNESS/prompts/." "$TARGET/prompts/"
 cp -R "$HARNESS/.agents/." "$TARGET/.agents/"
 cp -R "$HARNESS/.grok/." "$TARGET/.grok/"
+cp -R "$HARNESS/.harness/." "$TARGET/.harness/"
+if [[ -d "$HARNESS/skills" ]]; then
+  cp -R "$HARNESS/skills/." "$TARGET/.claude/skills/"
+fi
 cp "$HARNESS/.harness-verify" "$TARGET/.harness-verify"
 cp "$HARNESS/README.md" "$TARGET/factory/HARNESS.md"
-chmod +x "$TARGET/factory/checks.sh" "$TARGET/factory/bin/"* "$TARGET/guards/push-guard.sh" "$TARGET/guards/pre-push" "$TARGET/.claude/hooks/"*.sh
+chmod +x "$TARGET/factory/checks.sh" "$TARGET/factory/check-patterns.sh" "$TARGET/factory/list-pattern-debt.sh" "$TARGET/factory/promote-lessons.sh" "$TARGET/factory/metrics.sh" "$TARGET/factory/bin/"* "$TARGET/guards/push-guard.sh" "$TARGET/guards/pre-push" "$TARGET/.claude/hooks/"*.sh
 
 mkdir -p "$TARGET/.git/hooks"
 cp "$HARNESS/guards/pre-push" "$TARGET/.git/hooks/pre-push"
@@ -89,7 +93,7 @@ for line in '/factory/jobs/' '/.worktrees/'; do
   fi
 done
 
-git -C "$TARGET" add .claude factory guards .gitignore manager tools prompts .agents .grok .harness-verify
+git -C "$TARGET" add .claude factory guards .gitignore manager tools prompts .agents .grok .harness .harness-verify
 if [[ -d "$TARGET/factory-harness-backup/$stamp" ]]; then
   git -C "$TARGET" add "factory-harness-backup/$stamp"
 fi

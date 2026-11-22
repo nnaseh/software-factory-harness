@@ -42,6 +42,10 @@ confidence. The change is fit to merge only if all of these hold:
   `VERDICT: PASS`, and no Note in them describes a real problem.
 - The change stays inside intake's Scope.
 - Nothing below needs a product decision from the owner.
+- Run `bash factory/promote-lessons.sh` from the repo. For each id it prints
+  with `make this a check`, add a note under `## For the human` that proposes a
+  row in `.harness/banned-patterns.tsv` or a test. Do not add a prose rule to
+  AGENTS.md or CLAUDE.md. Do not edit the pattern file or the tests. Do not merge.
 
 Call out a real decision when the change:
 

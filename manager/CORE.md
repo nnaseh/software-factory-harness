@@ -19,7 +19,18 @@ The issue loop is the build pipeline. Intake accepts or rejects a GitHub issue l
 
 Explorer, implementer, and reviewer are the coordination layer for that work. They assign, inspect, and review. They do not replace the factory pipeline.
 
-`factory/checks.sh` is the only verification command. `factory/bin/gate` runs it before reviewers and again before the handoff. `.claude/hooks/stop-verify.sh` runs the same command, from `.harness-verify` when that file names it. Done means those checks passed.
+`factory/checks.sh` is the only verification command. It runs `factory/check-patterns.sh` on the diff against the base branch, then the repo's own checks. `factory/bin/gate` runs it before reviewers and again before the handoff. `.claude/hooks/stop-verify.sh` runs the same command, from `.harness-verify` when that file names it. Done means those checks passed.
+
+## Where a rule goes
+
+Put a rule in the first place that can enforce it.
+
+1. Remove the mistake with an API, structure, or refactor. For example, separate folders that a dependency check forbids importing between.
+2. Catch it with a deterministic check: a lint rule, a type check, a test, or a gate pattern in `.harness/banned-patterns.tsv`.
+3. Verify behavior at runtime: run the feature and save proof. `.harness/feature-map.md` names how a user reaches it, the command to exercise it, and the proof file.
+4. Prose rules or skills, only for judgment calls nothing else can catch.
+
+A repeated review correction must become a check, not another line in AGENTS.md or CLAUDE.md. Reviewers append finding ids to `.harness/findings.log`. `factory/promote-lessons.sh` prints `make this a check` for an id seen twice. The approver proposes a banned-pattern row or a test in the `factory:needs-human` note. It does not edit the rules and it does not merge.
 
 ## Responsibilities and boundaries
 

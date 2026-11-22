@@ -1,0 +1,3 @@
+# Findings log. Reviewers append one tab-separated line per finding. Do not commit rule changes from this file.
+# id	timestamp	source	summary
+# factory/promote-lessons.sh prints "make this a check" for any id seen 2 or more times.
