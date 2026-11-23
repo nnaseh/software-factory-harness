@@ -56,6 +56,10 @@ SIGNALS = (
         r"\barchitect\b", r"module boundar", r"api boundar",
         r"module and api", r"module/api",
     )),
+    ("archify", 200, (
+        r"\barchify\b", r"\bdiagram\b", r"\barchitecture\b", r"\bworkflow\b",
+        r"\bdata[- ]flow\b", r"\bsequence diagram\b",
+    )),
     ("typescript-best-practices", 200, (
         r"\.tsx?\b", r"\btypescript\b",
     )),
