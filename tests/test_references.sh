@@ -109,7 +109,7 @@ credit_only "$ultra_name" "ultraswarm name"
 # The pin line lives only in skills/CREDITS.md.
 archify_url=$(printf '%s%s%s' 'https://github.com/' 'tt-a1i/' 'archify')
 archify_sha=$(printf '%s%s' '3ca198d867ce4b616332f846ff66e5c8' 'e5e60f95')
-# Tracked files only. The published diagram embeds this same link.
+# Tracked files only. The published diagrams embed this same link.
 archify_hits=$(git -C "$HARNESS" grep -n -I -F -e "$archify_url" || true)
 if [[ -z "$archify_hits" ]]; then
   fail "archify credit line is missing"
@@ -122,6 +122,8 @@ while IFS= read -r line; do
     skills/CREDITS.md) ;;
     skills/archify/*) ;;
     docs/architecture.html) ;;
+    docs/job-flow.html) ;;
+    docs/job-states.html) ;;
     *) bad="${bad}${line}"$'\n' ;;
   esac
 done <<<"$archify_hits"
