@@ -62,7 +62,9 @@ for path in sorted(SKILLS.rglob("*.md")):
     text = path.read_text(encoding="utf-8")
     for raw in LINK.findall(text):
         target = raw.split("#", 1)[0]
-        if not target or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target):
+        if not target or target in {"...", "…"} or target.startswith("/"):
+            continue
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target):
             continue
         dest = (path.parent / target).resolve()
         if dest.exists():
@@ -70,7 +72,7 @@ for path in sorted(SKILLS.rglob("*.md")):
         errors.append(f"{path.relative_to(ROOT)}: missing skill link {raw}")
 
 BASE = {
-    "architect", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
+    "architect", "archify", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
     "correct", "create-formal-verification-skill", "create-verification-skill",
     "factory-help", "factory-mode", "factory-setup", "figure-it-out", "how",
     "in-your-own-words", "interrogate", "ketchup-video", "ketchup",

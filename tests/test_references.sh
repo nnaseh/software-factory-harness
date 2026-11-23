@@ -105,4 +105,37 @@ credit_only "$ultra_url" "ultraswarm"
 credit_only "$addy" "addy"
 credit_only "$ultra_name" "ultraswarm name"
 
+# Vendored Archify may name its repository inside the skill tree.
+# The pin line lives only in skills/CREDITS.md.
+archify_url=$(printf '%s%s%s' 'https://github.com/' 'tt-a1i/' 'archify')
+archify_sha=$(printf '%s%s' '3ca198d867ce4b616332f846ff66e5c8' 'e5e60f95')
+# Tracked files only. The published diagram embeds this same link.
+archify_hits=$(git -C "$HARNESS" grep -n -I -F -e "$archify_url" || true)
+if [[ -z "$archify_hits" ]]; then
+  fail "archify credit line is missing"
+fi
+bad=""
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  path="${line%%:*}"
+  case "$path" in
+    skills/CREDITS.md) ;;
+    skills/archify/*) ;;
+    docs/architecture.html) ;;
+    *) bad="${bad}${line}"$'\n' ;;
+  esac
+done <<<"$archify_hits"
+if [[ -n "$bad" ]]; then
+  printf '%s' "$bad" >&2
+  fail "archify credit appears outside skills/CREDITS.md and skills/archify"
+fi
+archify_credit_hits=$(grep -c -F -e "$archify_url" "$HARNESS/skills/CREDITS.md")
+[[ "$archify_credit_hits" == "1" ]] || fail "archify should have one CREDITS line, found $archify_credit_hits"
+archify_line=$(grep -F -e "$archify_url" "$HARNESS/skills/CREDITS.md")
+grep -q 'Apache-2.0' <<<"$archify_line" || fail "archify CREDITS line is missing the Apache-2.0 license"
+grep -q -F -e "$archify_sha" <<<"$archify_line" || fail "archify CREDITS line is missing the pinned SHA"
+grep -q -F -e "$archify_sha" "$HARNESS/skills/archify/SKILL.md" || fail "archify SKILL.md is missing the pinned SHA"
+grep -q 'Never auto-update' "$HARNESS/skills/archify/SKILL.md" || fail "archify SKILL.md is missing the pin line"
+pass "archify credit is pinned in skills/CREDITS.md and vendored under skills/archify"
+
 echo "ALL PASS"
