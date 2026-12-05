@@ -97,7 +97,6 @@ HARNESS_SKILLS = {
     "factory", "project-memory", "engineering-evidence", "engineering-reporting",
     "engineering-change",
 }
-MANAGER_SKILLS = HARNESS_SKILLS - {"factory"}
 found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
 if found != BASE | HARNESS_SKILLS:
     errors.append(
@@ -110,19 +109,24 @@ if found != BASE | HARNESS_SKILLS:
 def same_tree(link, canonical):
     return link.is_symlink() and link.resolve() == canonical.resolve()
 
+agents = ROOT / ".agents" / "skills"
 claude = ROOT / ".claude" / "skills"
 for name in sorted(found):
-    link = claude / name
-    if not same_tree(link, SKILLS / name):
-        errors.append(f".claude/skills/{name} is not a symlink to skills/{name}")
-agents = ROOT / ".agents" / "skills"
-for name in sorted(MANAGER_SKILLS):
-    link = agents / name
-    if not same_tree(link, SKILLS / name):
+    agent_link = agents / name
+    if not same_tree(agent_link, SKILLS / name):
         errors.append(f".agents/skills/{name} is not a symlink to skills/{name}")
-factory_link = claude / "factory"
-if factory_link.exists() and (agents / "factory").exists():
-    errors.append("factory skill is duplicated under .agents/skills")
+    else:
+        target = agent_link.readlink()
+        if str(target) != f"../../skills/{name}":
+            errors.append(f".agents/skills/{name} target is {target}")
+    claude_link = claude / name
+    if not claude_link.is_symlink():
+        errors.append(f".claude/skills/{name} is not a symlink")
+        continue
+    if str(claude_link.readlink()) != f"../../.agents/skills/{name}":
+        errors.append(f".claude/skills/{name} does not point through .agents/skills")
+    if not same_tree(claude_link, SKILLS / name):
+        errors.append(f".claude/skills/{name} does not resolve to skills/{name}")
 
 print(f"skills: {count}")
 if errors:
