@@ -77,6 +77,10 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/bin/route                       risk + surfaces → reviewers, then pick-skill
 <repo>/factory/bin/pick-skill                  factory-mode plus one specialist skill; prefers the active pack
 <repo>/factory/bin/slice-context               one issue's findings and feature-map slice
+<repo>/factory/bin/token-setup                 one AGENTS.md, pointers, ignores, CODE_MAP.md
+<repo>/factory/bin/rtk-wrap                    optional output filter; no-op when rtk is absent
+<repo>/factory/metrics.sh                      commit counts; token counts only when a log reports them
+<repo>/scripts/map_repo.py                     writes CODE_MAP.md; --check fails when it is stale
 <repo>/.harness/packs.json                     domain → skills, checks, feature-map entries
 <repo>/factory/check-proof.sh                  proof path exists and is non-empty; no file contents
 <repo>/factory/jobs/<job-id>/job.json          the job's state; the dashboard reads it

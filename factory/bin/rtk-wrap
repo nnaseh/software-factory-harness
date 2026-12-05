@@ -1,0 +1,11 @@
+#!/bin/sh
+# Filter a command's output when rtk is on PATH. Otherwise run it unchanged.
+# rtk 1.3: `rtk run <program> <args...>` executes that argv through the filter.
+if [ "$#" -lt 1 ]; then
+  echo "usage: rtk-wrap <command> [args...]" >&2
+  exit 2
+fi
+if command -v rtk >/dev/null 2>&1; then
+  exec rtk run "$@"
+fi
+exec "$@"

@@ -1,0 +1,364 @@
+Always check CODE_MAP.md first to locate files and symbols before searching or reading full files.
+
+## AGENTS.md
+- # factory-harness
+- ## Goal and scope
+- ## Tools and stack
+- ## Verify commands
+- ## Folder map
+- ## Entry points
+- ## Context rules
+- ## Operating rules
+
+## CLAUDE.md
+
+## GEMINI.md
+
+## README.md
+- # Factory harness
+- ## How a job flows
+- ## Quick start
+- ## Commands
+- ## Token workflow
+- ## Guardrails
+- ## Job states
+- ## Skills
+- ## Credits
+
+## factory/GUARDRAILS.md
+- # Guardrails
+
+## factory/check-patterns.sh
+- matches_glob()
+
+## factory/check-proof.sh
+
+## factory/checks.sh
+
+## factory/list-pattern-debt.sh
+
+## factory/metrics.sh
+
+## factory/promote-lessons.sh
+- END()
+
+## factory/replay.sh
+
+## factory/swarm-health.sh
+- return()
+
+## factory/templates/map_repo.py
+- doc: Write CODE_MAP.md from source files. Stdlib only. No timestamps.
+- def one_line(text)
+- def load_patterns(root)
+  doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
+- def ignored(rel, patterns)
+- def fnmatch_path(text, pat)
+- def iter_files(root, patterns)
+- def emit(symbols, kind, sig, doc)
+- class Pending
+- def __init__(self)
+- def add_doc(self, text, inner=False)
+- def take(self)
+- def clear(self)
+- def strip_body(line)
+- def parse_python(text)
+- def format_fn(node)
+- def doc_prefix(line)
+- def parse_lines(text, lang)
+- def match_symbol(raw, lang)
+- def render_file(rel, symbols)
+- def parse_file(root, rel)
+- def render(root, patterns)
+- def main(argv)
+
+## guards/push-guard.sh
+- say()
+- block()
+
+## install.sh
+
+## manager/CONTRACTS.md
+- # Manager record contracts
+- ## Shared conventions
+- ## Project
+- ## Task
+- ## Handoff
+- ## Evidence
+- ## Feature map
+- ## Checkpoint
+- ## Validation
+
+## manager/CORE.md
+- # Reusable engineering manager
+- ## Factory pipeline
+- ## Where a rule goes
+- ## Responsibilities and boundaries
+- ## Source and project separation
+- ## Execution stages
+- ## Build order
+- ## Assignment contract
+- ## Ownership, concurrency, and budgets
+- ## Retention and cleanup
+- ## Evidence and acceptance
+- ## Failure, handoff, and recovery
+- ## Release and later changes
+- ## Communication
+
+## manager/HANDOFF.md
+- # Switching platforms and resuming chats
+- ## Recommend a fresh chat
+- ## Prepare in the outgoing chat
+- ## Receive on Codex or Claude Code
+- ## Resume in a new or existing chat
+
+## manager/HARNESS.md
+- # Harness policy
+- ## Dangerous actions
+- ## Work policy
+- ## Background tasks
+- ## Scratch files
+- ## Communication
+- ## Formatting
+- ## Browser verification
+- ## File edit conflicts
+
+## manager/SKILLS.md
+- # Reusable skills
+- ## Install or adopt in an active project
+- ## Bindings and verification
+
+## manager/adapters/claude-agents/em-explorer.md
+
+## manager/adapters/claude-agents/em-implementer.md
+
+## manager/adapters/claude-agents/em-reviewer.md
+
+## manager/adapters/claude-code.md
+- # Claude Code adapter
+- ## Activate
+- ## Native bindings
+- ## Delegate and collect
+- ## Preflight
+- ## Qualification
+
+## manager/adapters/codex.md
+- # Codex adapter
+- ## Activate
+- ## Native bindings
+- ## Delegate and collect
+- ## Qualification
+
+## manager/profiles/re-creation.md
+- # Re-creation profile
+- ## Boundary first
+- ## Running the reference
+- ## Extract the reference
+- ## Parity
+
+## manager/roles/explorer.md
+- # Explorer
+
+## manager/roles/implementer.md
+- # Implementer
+
+## manager/roles/reviewer.md
+- # Reviewer
+
+## prompts/KICKOFF.md
+- # Reusable project kickoff prompt
+
+## prompts/project-agents.md
+- # Project instructions
+- ## Where a rule goes
+- ## Issue loop
+- ## Manager
+- ## Guardrails
+
+## scripts/map_repo.py
+- doc: Write CODE_MAP.md from source files. Stdlib only. No timestamps.
+- def one_line(text)
+- def load_patterns(root)
+  doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
+- def ignored(rel, patterns)
+- def fnmatch_path(text, pat)
+- def iter_files(root, patterns)
+- def emit(symbols, kind, sig, doc)
+- class Pending
+- def __init__(self)
+- def add_doc(self, text, inner=False)
+- def take(self)
+- def clear(self)
+- def strip_body(line)
+- def parse_python(text)
+- def format_fn(node)
+- def doc_prefix(line)
+- def parse_lines(text, lang)
+- def match_symbol(raw, lang)
+- def render_file(rel, symbols)
+- def parse_file(root, rel)
+- def render(root, patterns)
+- def main(argv)
+
+## tests/test_checks.sh
+- fail()
+- pass()
+- plant()
+
+## tests/test_deny.sh
+- fail()
+- pass()
+- run_hook()
+- expect_deny()
+- expect_allow()
+
+## tests/test_factory_swarm.sh
+- fail()
+- pass()
+- flow()
+
+## tests/test_guards.sh
+- fail()
+- pass()
+
+## tests/test_map_repo.py
+- doc: CODE_MAP.md covers every mapped language, ignores, determinism, and --check.
+- def write(path, text)
+- def run_map(root, *args)
+- class MapRepoTests
+- def setUp(self)
+- def tearDown(self)
+- def add_fixtures(self)
+- def render(self)
+- def test_languages_ignores_and_rule(self)
+- def test_determinism_and_check(self)
+- def test_builtin_ignore_without_file(self)
+
+## tests/test_metrics.sh
+- fail()
+- pass()
+
+## tests/test_patterns.sh
+- fail()
+- pass()
+- git_id()
+- write_bad()
+
+## tests/test_promote.sh
+- fail()
+- pass()
+
+## tests/test_references.sh
+- fail()
+- pass()
+- credit_only()
+
+## tests/test_rtk_wrap.sh
+- fail()
+- pass()
+
+## tests/test_skills.py
+- doc: Every bundled skill has frontmatter, and skill links resolve.
+- def frontmatter(text)
+- def same_tree(link, canonical)
+
+## tests/test_stop_verify.sh
+- fail()
+- pass()
+- run_hook()
+
+## tests/test_swarm.sh
+- fail()
+- pass()
+- fp()
+- make_gate()
+  doc: Replication gate. A clean checkout must not see an untracked dirty marker.
+
+## tests/test_token_picker.sh
+- fail()
+- pass()
+- pick_text()
+- expect_skill()
+
+## tests/test_token_setup.sh
+- fail()
+- pass()
+
+## tools/test_verify_manager.py
+- doc: Focused contract and package regressions; no provider calls, and writes only under temporary folders.
+- def record(kind)
+- class ContractTests
+- def test_template_cannot_be_submitted_as_evidence(self)
+- def test_empty_pass_is_rejected(self)
+- def test_observed_pass_structure_is_valid(self)
+- def test_failed_check_cannot_support_pass(self)
+- def test_self_review_cannot_accept_task(self)
+- def test_running_task_needs_criteria_and_owner(self)
+- def test_proportional_review_requires_explicit_policy(self)
+- def test_accepted_with_gaps_needs_named_gaps_and_user_decision(self)
+- def test_partial_review_cannot_mark_task_accepted(self)
+- def test_task_phase_must_be_known(self)
+- def test_commit_policy_is_optional_and_local_needs_a_decision(self)
+- def test_shared_requests_need_path_and_change(self)
+- def test_attempt_ledger_rejects_missing_history(self)
+- def test_checkpoint_requires_usable_time(self)
+- def test_malformed_hash_and_metric_are_rejected(self)
+- def test_malformed_required_type_is_reported(self)
+- def test_nonstring_status_and_kind_are_reported(self)
+- def test_reference_arrays_reject_null_objects_and_blank_strings(self)
+- class FeatureMapTests
+- def feature_map(self, *rows)
+- def test_rows_need_receipts_reasons_and_unique_ids(self)
+- def test_scaffold_gate_needs_evidence_and_every_row(self)
+- def test_gates_are_checked_when_present(self)
+- def test_render_groups_rows_by_family_and_escapes_cells(self)
+- def test_render_command_rejects_templates_and_other_kinds(self)
+- class RenderCommandTests
+- def run_main(self, *args)
+- def write_map(self, folder)
+- def test_out_writes_utf8_lf_and_protects_other_files(self)
+- def test_standard_output_gets_utf8_lf_bytes(self)
+- def test_modes_cannot_be_combined(self)
+- class CitationTests
+- def cited(self, *targets, root=None)
+- def test_folder_is_cited_by_a_file_inside_it(self)
+- def test_similar_names_are_not_citations(self)
+- def test_command_text_and_paths_inside_a_cited_folder_are_cited(self)
+- def test_absolute_paths_need_the_project_root(self)
+- class SkillPackageTests
+- def changed_text_errors(self, relative, change)
+- def test_missing_skill_cannot_pass_as_complete_package(self)
+- def test_missing_profile_cannot_pass_as_complete_package(self)
+- def test_modified_source_skill_is_detected(self)
+- def test_claude_preload_must_resolve_to_bundled_skill(self)
+- def test_codex_requires_read_instruction_without_invented_field(self)
+
+## tools/verify_harness.py
+- doc: Check this harness template: hook syntax, in-repo redaction, and the shared gate.
+
+## tools/verify_manager.py
+- doc: Validate the portable manager package or one populated record, list record citations of paths, or render a feature map (Python 3.11+).
+- def nonempty(value)
+- def oneof(value, choices)
+- def timestamp(value)
+- def validate_record(data, allow_template=False)
+  doc: Return structural errors. This does not authenticate evidence or run tools.
+- def verify_package(root)
+- def _prefix(root)
+- def _normal(text, prefix)
+- def _target(target, prefix)
+- def _cites(text, target)
+  doc: True when text names target, a path under it, or a folder that contains it.
+- def find_citations(records, targets, root=None)
+  doc: Return (target, record, field) for every record string that cites a target path.
+- def check_cited(records_dir, paths, root)
+  doc: Print the record citations of paths; fail when any path is cited.
+- def _cell(value)
+  doc: Return one Markdown table cell that shows the value as written: whitespace collapsed, Markdown escaped.
+- def _display_path(path)
+  doc: Return path relative to the current directory when it is inside it, otherwise its file name.
+- def render_feature_map(data, source_name)
+  doc: Return the Markdown view of a feature-map record that passed validate_record.
+- def render_command(record_path, out)
+  doc: Validate one feature-map record, then write its Markdown view to out or to standard output as UTF-8 with LF.
+- def main()

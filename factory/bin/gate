@@ -42,6 +42,13 @@ def die(msg):
     sys.exit(2)
 
 
+def logged(argv, cwd):
+    """Shell output agents read. rtk-wrap is a no-op when rtk is absent."""
+    wrap = Path(__file__).resolve().parent / "rtk-wrap"
+    cmd = [str(wrap), *argv] if wrap.is_file() else list(argv)
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+
+
 def git(worktree, *args):
     res = subprocess.run(["git", *args], cwd=worktree, capture_output=True, text=True)
     if res.returncode != 0:
@@ -65,7 +72,7 @@ def protected_changes(worktree):
 
 def run_checks(worktree):
     start = time.monotonic()
-    res = subprocess.run(["bash", str(CHECKS)], cwd=worktree, capture_output=True, text=True)
+    res = logged(["bash", str(CHECKS)], worktree)
     return res.returncode, res.stdout + res.stderr, int(time.monotonic() - start)
 
 
@@ -103,7 +110,7 @@ def run_proof(worktree):
     script = FACTORY / "check-proof.sh"
     if not script.is_file():
         return 0, ""
-    res = subprocess.run(["bash", str(script)], cwd=worktree, capture_output=True, text=True)
+    res = logged(["bash", str(script)], worktree)
     return res.returncode, res.stdout + res.stderr
 
 
@@ -168,8 +175,8 @@ def gate(job_id, merge):
 
 def hook():
     event = json.load(sys.stdin)
-    if event.get("stop_hook_active"):
-        sys.exit(0)  # one nudge per stop; the gate decides
+    # stop_hook_active is not a pass. A second stop after a failure still runs
+    # the checks and still exits 2 when they fail, matching stop-verify.sh.
     with open(Path(event["agent_transcript_path"]).expanduser()) as f:
         content = json.loads(f.readline())["message"]["content"]
     prompt = content if isinstance(content, str) else " ".join(b.get("text", "") for b in content)

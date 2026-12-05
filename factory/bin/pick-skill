@@ -207,6 +207,12 @@ def score_skill(skill, query, step, pack_skills, domain):
 
 
 def choose(skills, query, step, pack_skills, domain):
+    # The step's role wins. Keywords apply only when that role is absent.
+    if step:
+        default = STEP_DEFAULTS.get(step, "")
+        for skill in skills:
+            if skill["name"] == default:
+                return skill, f"step {step} defaults to {default}"
     ranked = []
     for skill in skills:
         if skill["name"] in META and not asked(skill["name"], query):
@@ -278,9 +284,7 @@ def main(argv):
     query = " ".join(args.task).strip()
     if args.labels.strip():
         query = (query + " " + " ".join(part.strip() for part in args.labels.split(",") if part.strip())).strip()
-    if args.step.strip():
-        query = (query + " " + args.step.strip()).strip()
-    if not query:
+    if not query and not args.step.strip():
         die("usage: pick-skill [--json|--text] [--step NAME] [--labels a,b] [task...]")
     pack_skills, domain = load_pack(args.packs, args.pack.strip())
     skill, reason = choose(load_skills(skills_dir), query, args.step.strip(), pack_skills, domain)

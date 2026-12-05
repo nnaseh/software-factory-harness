@@ -3,15 +3,56 @@
 # Run it by hand. It does not push and it does not add a remote.
 set -euo pipefail
 
-if [[ $# -ne 1 || "$1" == "-h" || "$1" == "--help" ]]; then
-  echo "usage: install.sh /absolute/path/to/target-repo" >&2
+skip_token=0
+answers=""
+target=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      echo "usage: install.sh [--skip-token-setup] [--answers FILE] /absolute/path/to/target-repo" >&2
+      echo "Run this by hand, one repo at a time, only with the owner's OK." >&2
+      echo "Refuses a dirty worktree. Does not push." >&2
+      exit 2
+      ;;
+    --skip-token-setup)
+      skip_token=1
+      shift
+      ;;
+    --answers)
+      answers="${2:-}"
+      if [[ -z "$answers" ]]; then
+        echo "install: --answers needs a file" >&2
+        exit 2
+      fi
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      echo "install: unknown option $1" >&2
+      exit 2
+      ;;
+    *)
+      if [[ -n "$target" ]]; then
+        echo "usage: install.sh [--skip-token-setup] [--answers FILE] /absolute/path/to/target-repo" >&2
+        exit 2
+      fi
+      target="$1"
+      shift
+      ;;
+  esac
+done
+if [[ -z "$target" ]]; then
+  echo "usage: install.sh [--skip-token-setup] [--answers FILE] /absolute/path/to/target-repo" >&2
   echo "Run this by hand, one repo at a time, only with the owner's OK." >&2
   echo "Refuses a dirty worktree. Does not push." >&2
   exit 2
 fi
 
 HARNESS=$(cd -P "$(dirname "$0")" && pwd)
-TARGET=$(cd -P "$1" && pwd)
+TARGET=$(cd -P "$target" && pwd)
 
 case "$TARGET" in
   "$HARNESS"|"$HARNESS"/*)
@@ -108,7 +149,22 @@ for line in '/factory/jobs/' '/.worktrees/'; do
   fi
 done
 
+if [[ "$skip_token" -eq 1 ]]; then
+  echo "install: skipped token-setup (--skip-token-setup)"
+elif [[ -n "$answers" ]]; then
+  python3 "$TARGET/factory/bin/token-setup" --project "$TARGET" --answers "$answers"
+elif [[ -t 0 ]]; then
+  python3 "$TARGET/factory/bin/token-setup" --project "$TARGET"
+else
+  echo "install: skipped token-setup (no TTY and no --answers file). Re-run factory/bin/token-setup --project $TARGET --answers FILE."
+fi
+
 git -C "$TARGET" add .claude factory guards .gitignore manager tools prompts .agents .grok .harness .harness-verify skills
+for rel in AGENTS.md CLAUDE.md GEMINI.md CODE_MAP.md scripts .geminiignore; do
+  if [[ -e "$TARGET/$rel" ]]; then
+    git -C "$TARGET" add -- "$rel"
+  fi
+done
 if [[ -d "$TARGET/factory-harness-backup/$stamp" ]]; then
   git -C "$TARGET" add "factory-harness-backup/$stamp"
 fi
