@@ -24,7 +24,9 @@
 # installed project does not carry. Local eval cases run in every case.
 set -euo pipefail
 
-script_dir=$(cd -P "$(dirname "$0")" && pwd)
+# Finds its own folder without an external dirname, so a bare PATH still reaches the missing-tool messages.
+case "$0" in */*) script_dir=${0%/*} ;; *\\*) script_dir=${0%\\*} ;; *) script_dir=. ;; esac
+script_dir=$(cd -P "${script_dir:-/}" && pwd)
 bash "$script_dir/check-patterns.sh"
 # Proof files stay on disk. check-proof.sh checks path, existence, and size.
 bash "$script_dir/check-proof.sh"

@@ -38,6 +38,14 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - doc: Small cross-platform helpers for the factory scripts.
 - def lock_exclusive(f)
   doc: Block until this process holds an exclusive lock on open file `f`.
+- def native_path(path, windows=None, cygpath=True)
+  doc: `path` as a str this OS can open: on Windows, /c/foo and /cygdrive/c/foo become C:\foo.
+- def same_path(a, b, windows=None)
+  doc: True when `a` and `b` name the same path, whatever Windows or Git Bash spelling each uses.
+- def path_spellings(path, windows=None)
+  doc: Distinct spellings of `path`: as given, and on Windows also C:\x, C:/x and /c/x.
+- def path_regex(path, windows=None)
+  doc: Regex source for `path` plus a trailing separator, in any separator spelling.
 - def follow(path)
   doc: `path` with git's text-file link stand-ins followed.
 - def symlinks_off(path)
@@ -385,7 +393,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - bare()
 
 ## tests/test_portable_win.py
-- doc: Windows portability that runs on every OS: token-setup batch detection and git text-file links.
+- doc: Windows portability checks that run on every OS: token-setup batch mode, git text links, path spellings.
 - def load_token_setup()
 - class FakeTTY
   doc: stdin that claims to be a terminal, as Git Bash reports for </dev/null.
@@ -398,6 +406,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def new_repo(tmp, name)
 - def quiet_main(argv)
 - def materializer()
+- def win_paths()
+  doc: Git Bash spellings, checked in Windows mode on any OS. Drive spellings never reach cygpath.
+- def job_folder()
+  doc: The `Job folder:` match in factory/bin/job, for any spelling of the folder.
+- def token_setup_posix_paths()
+- def job_cost_lookup()
+  doc: job's transcript lookup: slug from one spelling of the repo, Job folder line in another.
 
 ## tests/test_promote.sh
 - fail()

@@ -35,12 +35,12 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ in the installed repo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from portable import lock_exclusive  # noqa: E402
+from portable import lock_exclusive, native_path, path_regex, path_spellings  # noqa: E402
 
 def factory_root():
     override = os.environ.get("HARNESS_FACTORY_ROOT")
     if override:
-        return Path(override).resolve()
+        return Path(native_path(override)).resolve()
     return Path(__file__).resolve().parents[2]
 
 
@@ -262,9 +262,11 @@ def label(kind, number, add=None, remove=None):
 # ---- Cost from Claude Code transcripts -------------------------------------
 
 
-def transcripts_dir():
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
-    return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(REPO))
+def transcripts_dirs():
+    """Claude's per-project dirs for this repo: one slug per spelling of its path (one on POSIX)."""
+    config = Path(native_path(os.environ.get("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude"))))
+    slugs = dict.fromkeys(re.sub(r"[^A-Za-z0-9]", "-", s) for s in path_spellings(REPO))
+    return [config / "projects" / s for s in slugs]
 
 
 def prompt_text(line):
@@ -285,14 +287,16 @@ def cost_usd(job):
     factory prompt starts with `Job folder: <path>`, which ties a transcript to
     its job across sessions.
     """
-    needle = f"Job folder: {job_dir(job['id'])}/"
+    # Any separator or drive spelling of the folder; the trailing separator keeps 001-ui off 001-ui-2.
+    needle = re.compile("Job folder: " + path_regex(job_dir(job["id"])))
     prices = CONFIG["prices_usd_per_mtok"]
     total = 0.0
     unpriced = set()
-    for path in transcripts_dir().glob("*/subagents/agent-*.jsonl"):
+    paths = [p for d in transcripts_dirs() for p in d.glob("*/subagents/agent-*.jsonl")]
+    for path in dict.fromkeys(paths):
         with path.open() as f:
             first = f.readline()
-            if not first or needle not in prompt_text(first):
+            if not first or not needle.search(prompt_text(first)):
                 continue
             usage_by_message = {}
             for line in f:

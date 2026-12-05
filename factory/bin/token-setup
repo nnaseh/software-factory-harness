@@ -302,12 +302,12 @@ def nested_agents_md(root):
 
 def list_nested_agents(root, notes):
     for path in nested_agents_md(root):
-        notes.append(f"nested AGENTS.md {path.relative_to(root)}")
+        notes.append(f"nested AGENTS.md {path.relative_to(root).as_posix()}")
 
 
 def write_nested_pointers(root, dry, notes):
     for path in nested_agents_md(root):
-        rel = path.relative_to(root)
+        rel = path.relative_to(root).as_posix()
         notes.append(f"nested AGENTS.md {rel} (left untouched)")
         claude = path.parent / "CLAUDE.md"
         if claude.exists() or claude.is_symlink():

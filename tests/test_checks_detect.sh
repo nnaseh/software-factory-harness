@@ -37,9 +37,11 @@ fi
 exec "$real_py" "\$@"
 SH
 chmod +x "$shims/python3"
-# A PATH with the basics but no cargo/npm/pnpm.
+# A PATH with the basics but no cargo/npm/pnpm. Wrapper scripts, not links or copies:
+# Git Bash's ln -s copies, and a copied MSYS .exe cannot find its DLLs outside /usr/bin.
 for t in bash python3 git env dirname find cat grep sed head tr wc rm mkdir; do
-  ln -s "$(command -v "$t")" "$safe/$t"
+  printf '#!/bin/bash\nexec "%s" "$@"\n' "$(command -v "$t")" >"$safe/$t"
+  chmod +x "$safe/$t"
 done
 
 n=0

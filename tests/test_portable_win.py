@@ -1,13 +1,15 @@
-"""Windows portability that runs on every OS: token-setup batch detection and git text-file links."""
+"""Windows portability checks that run on every OS: token-setup batch mode, git text links, path spellings."""
 import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
@@ -158,6 +160,141 @@ def materializer():
     print("PASS: text-file links materialize, idempotent, refuse escapes, no-op for real links")
 
 
+def win_paths():
+    """Git Bash spellings, checked in Windows mode on any OS. Drive spellings never reach cygpath."""
+    real_run = portable.subprocess.run
+
+    def no_cygpath(*args, **kwargs):
+        raise AssertionError(f"cygpath called: {args}")
+
+    portable.subprocess.run = no_cygpath
+    try:
+        assert portable.native_path("/c/Users/foo", windows=True) == "C:\\Users\\foo"
+        assert portable.native_path("/cygdrive/c/Users/foo", windows=True) == "C:\\Users\\foo"
+        assert portable.same_path("/c/Users/foo", "C:\\Users\\foo", windows=True)
+    finally:
+        portable.subprocess.run = real_run
+
+    def fake_cygpath(argv, **kwargs):
+        assert argv == ["cygpath", "-w", "/tmp/x"], argv
+        return subprocess.CompletedProcess(argv, 0, "C:\\Users\\foo\\Temp\\x\n", "")
+
+    def missing_cygpath(*args, **kwargs):
+        raise OSError("no cygpath")
+
+    for fake, want in ((fake_cygpath, "C:\\Users\\foo\\Temp\\x"), (missing_cygpath, "/tmp/x")):
+        portable.subprocess.run = fake
+        try:
+            assert portable.native_path("/tmp/x", windows=True) == want, fake
+        finally:
+            portable.subprocess.run = real_run
+
+    for msys in ("/c/Users/foo", "/C/Users/foo", "/cygdrive/c/Users/foo"):
+        got = portable.native_path(msys, windows=True, cygpath=False)
+        assert got == "C:\\Users\\foo", (msys, got)
+        assert portable.native_path(msys, windows=False) == msys
+        assert portable.same_path(msys, "C:\\Users\\foo", windows=True), msys
+    for native in ("C:\\Users\\foo", "C:/Users/foo", "docs/x", "docs\\x"):
+        assert portable.native_path(native, windows=True, cygpath=False) == native
+    assert portable.native_path("/c", windows=True, cygpath=False) == "C:\\"
+    assert portable.native_path("/cfoo/x", windows=True, cygpath=False) == "/cfoo/x"
+    for a, b in (("/c/Users/foo", "C:\\Users\\foo"), ("C:/Users/foo", "c:\\users\\FOO\\"), ("/c/Users/foo", "C:/Users/foo")):
+        assert portable.same_path(a, b, windows=True), (a, b)
+    for a, b in (("/c/Users/foo", "C:\\Users\\bar"), ("/c/Users/foo", "D:\\Users\\foo"), ("C:\\a", "C:\\a\\b")):
+        assert not portable.same_path(a, b, windows=True), (a, b)
+    assert not portable.same_path("/c/Users/foo", "C:\\Users\\foo", windows=False)
+    assert portable.same_path("/x/y/", "/x/y", windows=False)
+    # Path("/c/x") on Windows is current-drive \c\x; the C:\c\ form must never appear.
+    for msys in ("/c/Users/foo", "/cygdrive/c/Users/foo"):
+        for windows in (True, False):
+            got = portable.native_path(msys, windows=windows, cygpath=False).replace("\\", "/").lower()
+            assert not got.startswith("c:/c/") and not got.startswith("c:/cygdrive"), got
+        want = "C:/Users/foo" if os.name == "nt" else msys
+        assert portable.follow(msys).as_posix() == want, (msys, portable.follow(msys))
+    print("PASS: native_path and same_path read /c/x, /cygdrive/c/x and C:\\x as one path in Windows mode only")
+
+
+def job_folder():
+    """The `Job folder:` match in factory/bin/job, for any spelling of the folder."""
+    folder = "C:\\repo\\factory\\jobs\\001-ui"
+    needle = re.compile("Job folder: " + portable.path_regex(folder, windows=True))
+    for text in ("Job folder: C:\\repo\\factory\\jobs\\001-ui\\ go",
+                 "Job folder: C:\\repo/factory/jobs/001-ui/ go",
+                 "Job folder: C:/repo/factory/jobs/001-ui/",
+                 "Job folder: c:\\Repo\\factory\\jobs\\001-UI\\",
+                 "Job folder: /c/repo/factory/jobs/001-ui/",
+                 "Job folder: /cygdrive/c/repo/factory/jobs/001-ui/",
+                 json.dumps({"content": "Job folder: C:\\repo\\factory\\jobs\\001-ui\\ go"})):
+        assert needle.search(text), text
+    for text in ("Job folder: C:\\repo\\factory\\jobs\\001-ui-2\\ go",
+                 "Job folder: C:/repo/factory/jobs/001-ui-2/",
+                 "Job folder: D:\\repo\\factory\\jobs\\001-ui\\",
+                 "Job folder: C:\\repo\\factory\\jobs\\001-ui"):
+        assert not needle.search(text), text
+    posix = re.compile("Job folder: " + portable.path_regex("/tmp/repo/factory/jobs/001-ui", windows=False))
+    assert posix.search("Job folder: /tmp/repo/factory/jobs/001-ui/ go")
+    assert not posix.search("Job folder: /tmp/repo/factory/jobs/001-ui-2/ go")
+
+    slug = lambda s: re.sub(r"[^A-Za-z0-9]", "-", s)  # noqa: E731
+    slugs = {slug(s) for s in portable.path_spellings("C:\\repo", windows=True)}
+    assert {"C--repo", "-c-repo"} <= slugs, slugs
+    assert {slug(s) for s in portable.path_spellings("/c/repo", windows=True)} >= {"C--repo", "-c-repo"}
+    assert portable.path_spellings("/tmp/repo", windows=False) == ["/tmp/repo"]
+    print("PASS: Job folder match takes mixed separators, JSON escapes, /c/ and C:\\, and rejects 001-ui-2")
+
+
+def token_setup_posix_paths():
+    assert PureWindowsPath("C:\\p\\docs\\AGENTS.md").relative_to("C:\\p").as_posix() == "docs/AGENTS.md"
+    ts = load_token_setup()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        (root / "docs" / "a").mkdir(parents=True)
+        (root / "docs" / "a" / "AGENTS.md").write_text("x\n")
+        notes = []
+        ts.list_nested_agents(root, notes)
+        assert notes == ["nested AGENTS.md docs/a/AGENTS.md"], notes
+    print("PASS: token-setup prints relative paths with /")
+
+
+def job_cost_lookup():
+    """job's transcript lookup: slug from one spelling of the repo, Job folder line in another."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp).resolve() / "repo"
+        (repo / "factory" / "jobs" / "001-ui").mkdir(parents=True)
+        (repo / "factory" / "jobs" / "001-ui-2").mkdir()
+        (repo / "factory" / "config.json").write_text((ROOT / "factory" / "config.json").read_text())
+        cfg = Path(tmp) / "claude"
+        old = {k: os.environ.get(k) for k in ("HARNESS_FACTORY_ROOT", "CLAUDE_CONFIG_DIR")}
+        os.environ.update(HARNESS_FACTORY_ROOT=str(repo), CLAUDE_CONFIG_DIR=str(cfg))
+        try:
+            path = str(ROOT / "factory" / "bin" / "job")
+            loader = importlib.machinery.SourceFileLoader("factory_job", path)
+            job = importlib.util.module_from_spec(importlib.util.spec_from_loader("factory_job", loader))
+            loader.exec_module(job)
+            slug = re.sub(r"[^A-Za-z0-9]", "-", portable.path_spellings(str(repo))[-1])
+            d = cfg / "projects" / slug / "s1" / "subagents"
+            d.mkdir(parents=True)
+            mixed = str(repo) + "\\factory/jobs\\001-ui\\"  # separators the job's own spelling does not use
+            usage = {"input_tokens": 1000000, "output_tokens": 0}
+            for name, folder in (("agent-1", mixed), ("agent-2", str(repo) + "/factory/jobs/001-ui-2/")):
+                lines = [{"message": {"content": f"Job folder: {folder} go"}},
+                         {"type": "assistant", "message": {"id": name, "model": "claude-sonnet-5-5", "usage": usage}}]
+                (d / f"{name}.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+            total, unpriced = job.cost_usd({"id": "001-ui"})
+            assert (total, unpriced) == (2.0, []), (total, unpriced)
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    print("PASS: job cost lookup finds a mixed-separator Job folder line and skips 001-ui-2")
+
+
 token_setup_batch()
 materializer()
+win_paths()
+job_folder()
+token_setup_posix_paths()
+job_cost_lookup()
 print("ALL PASS")

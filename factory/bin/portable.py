@@ -2,12 +2,15 @@
 
   portable.py check [--root DIR]        list git text-file link stand-ins; exit 1 if any
   portable.py materialize [--root DIR]  replace each stand-in with a copy of its target
-  portable.py follow PATH               print PATH with stand-ins followed
+  portable.py follow PATH               print PATH with stand-ins followed, with / separators
 """
 
 import errno
 import hashlib
+import ntpath
 import os
+import posixpath
+import re
 import shutil
 import subprocess
 import sys
@@ -39,6 +42,89 @@ def lock_exclusive(f):
                 raise
 
 
+# Git Bash hands Python paths like /c/Users/foo or /tmp/x; Windows Python reads
+# /c/Users/foo as \c\Users\foo on the current drive. `windows` defaults to this OS
+# and is a parameter so the Windows branch can be tested anywhere.
+
+def native_path(path, windows=None, cygpath=True):
+    """`path` as a str this OS can open: on Windows, /c/foo and /cygdrive/c/foo become C:\\foo.
+
+    Drive spellings use the string rule and never reach cygpath: another cygpath on
+    PATH maps /c/x under its own root, and Git Bash's mishandles /cygdrive/c. Other
+    absolute paths, such as Git Bash's /tmp, go through `cygpath -w` when `cygpath`
+    is true and it succeeds; otherwise they come back unchanged. Native and relative
+    paths pass through. Elsewhere the input is returned unchanged.
+    """
+    text = os.fspath(path)
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows or not text.startswith("/"):
+        return text
+    m = re.match(r"(?:/cygdrive)?/([A-Za-z])(?=/|$)(.*)$", text, re.S)
+    if m:
+        return m.group(1).upper() + ":" + (m.group(2) or "/").replace("/", "\\")
+    if cygpath:
+        try:
+            res = subprocess.run(["cygpath", "-w", text], capture_output=True,
+                                 encoding="utf-8", errors="replace")
+            if res.returncode == 0 and res.stdout.strip():
+                return res.stdout.strip()
+        except OSError:
+            pass
+    return text
+
+
+def same_path(a, b, windows=None):
+    """True when `a` and `b` name the same path, whatever Windows or Git Bash spelling each uses."""
+    if windows is None:
+        windows = os.name == "nt"
+    a, b = native_path(a, windows), native_path(b, windows)
+    try:
+        if os.path.exists(a) and os.path.exists(b):
+            return os.path.samefile(a, b)
+    except OSError:
+        pass
+    if windows:
+        return ntpath.normcase(ntpath.normpath(a)) == ntpath.normcase(ntpath.normpath(b))
+    return posixpath.normpath(a) == posixpath.normpath(b)
+
+
+def path_spellings(path, windows=None):
+    """Distinct spellings of `path`: as given, and on Windows also C:\\x, C:/x and /c/x."""
+    if windows is None:
+        windows = os.name == "nt"
+    text = os.fspath(path)
+    if not windows:
+        return [text]
+    native = native_path(text, windows)
+    fwd = native.replace("\\", "/")
+    out = [text, native, fwd]
+    m = re.match(r"([A-Za-z]):/(.*)$", fwd, re.S)
+    if m:
+        out.append("/" + m.group(1).lower() + "/" + m.group(2))
+    return list(dict.fromkeys(out))
+
+
+def path_regex(path, windows=None):
+    """Regex source for `path` plus a trailing separator, in any separator spelling.
+
+    `/` and `\\` (also JSON-escaped `\\\\`) match each other. On Windows the drive may be
+    C:, /c or /cygdrive/c, and the match ignores case. The trailing separator keeps
+    `jobs/001-ui` from matching `jobs/001-ui-2`.
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    text = native_path(path, windows)
+    sep = r"[/\\]+"
+    parts = [p for p in re.split(r"[/\\]+", text) if p]
+    lead = sep if text[:1] in ("/", "\\") else ""
+    if windows and parts and re.match(r"[A-Za-z]:$", parts[0]):
+        d = parts.pop(0)[0]
+        lead = "(?:%s:|/cygdrive/%s|/%s)%s" % (d, d, d, sep)
+    body = lead + "".join(re.escape(p) + sep for p in parts)
+    return "(?i:%s)" % body if windows else body
+
+
 # With core.symlinks=false (Windows default) git checks out each link as a plain
 # file whose content is the link target, e.g. `../../skills/factory`.
 
@@ -48,7 +134,7 @@ def follow(path):
     A regular file with more path after it can only be a stand-in; its content
     is the relative target. The last component is returned as is.
     """
-    parts = list(Path(path).parts)
+    parts = list(Path(native_path(path)).parts)
     cur = Path(parts.pop(0))
     hops = 0
     while parts:
@@ -166,7 +252,8 @@ def main(argv):
     parser.add_argument("--root", default=".", help="repo root for check and materialize")
     args = parser.parse_args(argv)
     if args.cmd == "follow":
-        print(follow(Path(args.path).absolute()))
+        # Forward slashes: Git Bash tools open C:/x but not every tool takes C:\x.
+        print(follow(Path(native_path(args.path)).absolute()).as_posix())
         return 0
     root = Path(args.root).resolve()
     try:
