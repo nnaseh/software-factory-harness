@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project checks run when present. The placeholder stays for an empty install.
+# Project checks run when present. An empty install prints the nothing-found message.
 # A nested checks.sh does not run the suite again.
 set -euo pipefail
 
@@ -28,7 +28,7 @@ empty_out=$(bash "$empty/factory/checks.sh" 2>&1)
 empty_code=$?
 set -e
 [[ "$empty_code" -eq 1 ]] || fail "stock-only checkout exited $empty_code: $empty_out"
-grep -q 'no project checks yet' <<<"$empty_out" || fail "placeholder missing: $empty_out"
+grep -q 'found nothing to run' <<<"$empty_out" || fail "placeholder missing: $empty_out"
 [[ ! -e "$empty/ran-stock" ]] || fail "stock verifier ran in an unconfigured checkout"
 pass "unconfigured checkout keeps the placeholder"
 

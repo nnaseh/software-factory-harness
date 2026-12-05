@@ -49,12 +49,18 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/check-patterns.sh
 - matches_glob()
+- has_text()
+- is_allowed()
+- marker_state()
+  doc: Echo "ok" if the text has an inline marker with a reason, "noreason" if the marker has none.
 
 ## factory/check-proof.sh
 
 ## factory/check-walk.sh
 
 ## factory/checks.sh
+- run()
+- need_pytest()
 
 ## factory/evals/README.md
 - # Local eval cases
@@ -291,6 +297,15 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - pass()
 - plant()
 
+## tests/test_checks_detect.sh
+- fail()
+- pass()
+- fixture()
+  doc: fixture: a fresh tree with stubbed pattern/proof gates; sets $fx.
+- run_checks()
+  doc: run_checks [PATH]: sets $out and $code.
+- log()
+
 ## tests/test_deny.sh
 - fail()
 - pass()
@@ -338,6 +353,16 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_metrics.sh
 - fail()
 - pass()
+
+## tests/test_pattern_allow.sh
+- fail()
+- pass()
+- make_repo()
+  doc: make_repo NAME PATH CONTENT: base commit, then a job branch that adds PATH.
+- run_check()
+  doc: run_check REPO [ALLOWFILE]: sets out and code.
+- run_debt()
+  doc: run_debt REPO [ALLOWFILE]: sets dout (matches counted in dcount).
 
 ## tests/test_patterns.sh
 - fail()
@@ -407,6 +432,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_token_setup.sh
 - fail()
 - pass()
+
+## tests/test_ui_review_route.sh
+- fail()
+- pass()
+- new_job()
+- route()
+- return()
 
 ## tests/test_verifier.sh
 - fail()

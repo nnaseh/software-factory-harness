@@ -60,7 +60,7 @@ mode = ROOT / "skills" / "factory-mode"
 assert (mode / "SKILL.md").is_file() and (mode / "worker.md").is_file()
 assert (mode / "playbooks").is_dir()
 found = {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
-assert "factory-mode" in found and "factory" in found and len(found) == 19
+assert "factory-mode" in found and "factory" in found and len(found) == 21
 def link_ok(link, target, canon):
     # symlink, or git's text-file stand-in, or a copied dir (Windows without symlinks)
     if link.is_symlink():

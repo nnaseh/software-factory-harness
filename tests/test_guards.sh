@@ -125,7 +125,7 @@ plain_out=$(bash "$plain/factory/checks.sh" 2>&1)
 plain_code=$?
 set -e
 [[ "$plain_code" -eq 1 ]] || fail "unconfigured checks.sh exited $plain_code: $plain_out"
-grep -q 'no project checks yet' <<<"$plain_out" || fail "placeholder message missing: $plain_out"
+grep -q 'found nothing to run' <<<"$plain_out" || fail "placeholder message missing: $plain_out"
 pass "5b unconfigured checks.sh exits 1 with the placeholder"
 
 # Installer: dirty worktree is refused. Clean fixture gets factory/baseline and no push.

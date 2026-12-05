@@ -1,6 +1,6 @@
 # Reviewer
 
-Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) before anything else. For a user-visible change, open only [visual-parity.md](../../skills/factory-mode/playbooks/visual-parity.md). Run `factory/bin/pick-skill --text --step reviewer` and read only that skill. Do not load any other skill. Run `factory/bin/slice-context` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
+Read [worker.md](../../skills/factory-mode/worker.md) and [factory-mode](../../skills/factory-mode/SKILL.md) before anything else. For a user-visible change, open only [visual-parity.md](../../skills/factory-mode/playbooks/visual-parity.md) when `proof/baseline/` is present and non-empty, otherwise only [greenfield-ui-review.md](../../skills/factory-mode/playbooks/greenfield-ui-review.md). Run `factory/bin/pick-skill --text --step reviewer` and read only that skill. Do not load any other skill. Run `factory/bin/slice-context` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
 
 Read HARNESS.md, CORE.md, the project instructions, and your complete assignment.
 Identify the exact outputs/revisions under review and their acceptance criteria.

@@ -22,7 +22,7 @@ Each spawned agent loads only `skills/factory-mode` (this plug-in's base, plus
 | builder | [feature.md](../factory-mode/playbooks/feature.md), or [bug-fix.md](../factory-mode/playbooks/bug-fix.md), [refactoring.md](../factory-mode/playbooks/refactoring.md), [perf-issue.md](../factory-mode/playbooks/perf-issue.md) when that is the spec, then [opening-a-pr.md](../factory-mode/playbooks/opening-a-pr.md) | builder |
 | reviewer-code | review the diff; no extra playbook | reviewer-code |
 | reviewer-security | review the diff; no extra playbook | reviewer-security |
-| reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md) | reviewer-ui or reviewer-ux |
+| reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md) only when `proof/baseline/` is present and non-empty, otherwise [greenfield-ui-review.md](../factory-mode/playbooks/greenfield-ui-review.md) | reviewer-ui or reviewer-ux |
 | verifier | spec, diff, and test output only; no extra playbook | verifier |
 | approver | [shipping.md](../factory-mode/playbooks/shipping.md) | approver |
 
@@ -58,6 +58,9 @@ verifier           → spec + diff + checks.log only; must PASS this HEAD before
 approver (opus)    → ESCALATE only: gate again, draft PR, label factory:needs-human
                      The approver never merges. The owner merges.
 ```
+
+Test plans and non-code reviews take their model from
+`factory/bin/route --role non_dev`; code work keeps the routing above.
 
 A job has at most `max_rounds` build rounds (`config.json`); a round is one
 build → gate → review pass. `factory/bin/job advance` sends the job to
@@ -108,8 +111,9 @@ agent and for the human, not for you. Your context has to last the whole run.
 
 Spawn every agent with the Agent tool, in the background, with
 `subagent_type` set to the agent's name. Pass `model` from `job.json`
-`agents` for the reviewers, and never for intake, spec-writer, builder or
-approver: their frontmatter sets it. Each agent replies with one line;
+`agents` for the reviewers, and for the approver when `agents.final` is set
+(`ui` jobs); never for intake, spec-writer, builder or the approver without
+`agents.final`: their frontmatter sets it. Each agent replies with one line;
 you are notified when it finishes, and you advance that job then. While agents
 run, don't poll and don't wait: end your turn with a one-line status.
 
