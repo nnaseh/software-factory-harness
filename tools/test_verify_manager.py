@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-from verify_manager import find_citations, main, render_feature_map, validate_record, verify_package
+from verify_manager import find_citations, follow, main, render_feature_map, validate_record, verify_package
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -329,17 +329,19 @@ class CitationTests(unittest.TestCase):
 class SkillPackageTests(unittest.TestCase):
     def changed_text_errors(self, relative, change):
         original = Path.read_text
-        target = ROOT / relative
+        # The path and its text-pointer target (core.symlinks=false) are the same file.
+        targets = {ROOT / relative, follow(ROOT / relative)}
         def read(path, *args, **kwargs):
             text = original(path, *args, **kwargs)
-            return change(text) if path == target else text
+            return change(text) if path in targets else text
         with patch.object(Path, "read_text", read):
             return verify_package(ROOT)
 
     def test_missing_skill_cannot_pass_as_complete_package(self):
         original = Path.is_file
         missing = ROOT / ".agents/skills/engineering-evidence/SKILL.md"
-        with patch.object(Path, "is_file", lambda path: False if path == missing else original(path)):
+        missing = {missing, follow(missing)}  # same file via a text pointer (core.symlinks=false)
+        with patch.object(Path, "is_file", lambda path: False if path in missing else original(path)):
             errors = verify_package(ROOT)
         self.assertIn("missing package file: .agents/skills/engineering-evidence/SKILL.md", errors)
         self.assertTrue(any("unavailable bundled skill engineering-evidence" in error for error in errors))
