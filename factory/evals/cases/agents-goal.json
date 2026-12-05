@@ -1,0 +1,9 @@
+{
+  "id": "agents-goal",
+  "description": "AGENTS.md names its goal and stays within 50 lines",
+  "command": "python3 factory/evals/goal_ok.py",
+  "expect": {
+    "exit_code": 0,
+    "stdout_contains": ["goal-ok"]
+  }
+}

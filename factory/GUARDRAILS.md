@@ -21,3 +21,22 @@ These rules apply to every factory job.
 - `manager/roles/explorer.md`, `manager/roles/implementer.md`, and `manager/roles/reviewer.md` coordinate work. They do not merge and they do not replace the issue loop. `manager/HARNESS.md` holds the shared permission rules.
 - `skills/factory` is the plug-in for GitHub issues labeled `factory`. It routes through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Agents read `skills/factory-mode/worker.md` and the playbook for their step. The owner merges a pull request labeled `factory:needs-human`.
 - Read first when resuming: `skills/factory-mode/SKILL.md`, `skills/factory-mode/worker.md`, `README.md`, `factory/GUARDRAILS.md`, `manager/CORE.md`.
+
+## Telemetry
+
+Usage stats are off for every worker `factory/bin/swarm` launches. `child_env` assigns `TELEMETRY_OFF` (it does not use `setdefault`), so those values replace anything inherited. Nothing here was live-tested against network traffic. DOCUMENTED means the opt-out is from the tool's official docs and was not live-tested. A row that says "asserted by test_telemetry_env" has a test checking the exported variable or the shipped project file. VERIFIED is not used. UNVERIFIED/FLAG means there is no documented opt-out, or an owner has to act.
+
+The shipped project templates are `.claude/settings.json` (Claude Code `env` block) and `.grok/config.toml` (`[features] telemetry = false`, `[telemetry] trace_upload = false`). They are project files in this repo, not user-global config.
+
+| Tool | Opt-out used | Where set | Status |
+| --- | --- | --- | --- |
+| Claude Code | `DISABLE_TELEMETRY=1`, `DISABLE_ERROR_REPORTING=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1`, `DO_NOT_TRACK=1` | `TELEMETRY_OFF` in `factory/bin/swarm` `child_env`, for every worker. Shipped project template `.claude/settings.json` `env` block. | DOCUMENTED; asserted by test_telemetry_env |
+| Grok CLI | `GROK_TELEMETRY_ENABLED=0`, `GROK_TELEMETRY_TRACE_UPLOAD=0`, `GROK_TELEMETRY_MIXPANEL_ENABLED=0`, `GROK_EXTERNAL_OTEL=0`. Project file also sets `[features] telemetry = false` and `[telemetry] trace_upload = false`. | `TELEMETRY_OFF` in swarm `child_env`. Shipped project template `.grok/config.toml`. | DOCUMENTED; asserted by test_telemetry_env |
+| Codex | `-c analytics.enabled=false -c otel.exporter="none" -c otel.trace_exporter="none" -c otel.metrics_exporter="none"` | `manager/adapters/codex.md` and `manager/templates/codex-telemetry.md`. Swarm does not launch Codex, so it does not add these flags. Project-level `.codex/config.toml` cannot set `otel`; a user-level config or the `-c` flags are required. This package does not write user-level config. | DOCUMENTED |
+| agy | Owner turns Enable Telemetry off once in interactive `agy /config`. No settings file is written. `--disable_telemetry` is not used. | Google account, owner action. `factory/config.json` has no agy worker. | UNVERIFIED. agy stays off by default until the owner confirms the toggle. |
+| RTK | `RTK_TELEMETRY_DISABLED=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. RTK telemetry is opt-in and off by default. |
+| Ollama | `OLLAMA_NO_CLOUD=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. This disables cloud features only. Ollama has no documented telemetry switch. `OLLAMA_NO_CLOUD` does not disable update checks of the desktop app. |
+| langextract | None found. | Not set. | UNVERIFIED/FLAG. No documented telemetry switch or opt-out. |
+| Serena | Not used. | Not set. | Not used in this repo. |
+
+`install.sh` has no settings handling. It does not open `.claude/settings.json` or `.grok/config.toml`, and it does not merge telemetry keys into an existing file. It copies the harness `.claude` and `.grok` trees into the target after a backup, which replaces same-named files. This repo has no install.sh test harness, so this pass does not add one.

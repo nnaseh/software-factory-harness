@@ -17,11 +17,13 @@ bash "$script_dir/check-patterns.sh"
 # Proof files stay on disk. check-proof.sh checks path, existence, and size.
 bash "$script_dir/check-proof.sh"
 
-# A project test that calls this script again must not start another full run.
-if [[ "${HARNESS_CHECKS_RUNNING:-}" == "1" ]]; then
+# A project test that calls this same script again must not start another full run.
+# A different checkout, such as a fixture copy, is its own run.
+if [[ "${HARNESS_CHECKS_RUNNING:-}" == "1" && "${HARNESS_CHECKS_ROOT:-}" == "$script_dir" ]]; then
   exit 0
 fi
 export HARNESS_CHECKS_RUNNING=1
+export HARNESS_CHECKS_ROOT="$script_dir"
 
 root=$(cd -P "$script_dir/.." && pwd)
 shopt -s nullglob
@@ -48,3 +50,9 @@ for path in "${project[@]}"; do
     *.sh) bash "$path" ;;
   esac
 done
+
+# Local eval cases, when the tree has any. A failing case fails this script.
+eval_cases=("$root"/factory/evals/cases/*.json)
+if [[ ${#eval_cases[@]} -gt 0 ]]; then
+  bash "$root/factory/evals/run-evals.sh" --root "$root"
+fi

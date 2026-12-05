@@ -36,6 +36,16 @@ Use separate workers for independent tasks when beneficial. Serialize overlappin
 
 Use the client's native resume/follow-up mechanism when available. If the worker cannot resume, create a replacement with the saved assignment and handoff. Preserve failure counts and input revisions. Do not create user-owned sidebar conversations for internal work.
 
+## Telemetry
+
+Codex has no environment-variable opt-out. `factory/bin/swarm` does not launch Codex, so the swarm does not add Codex flags to a worker argv.
+
+Documented CLI overrides, not live-tested:
+
+`-c analytics.enabled=false -c otel.exporter="none" -c otel.trace_exporter="none" -c otel.metrics_exporter="none"`
+
+Project-level `.codex/config.toml` cannot set `otel` (documented). A user-level config or those `-c` flags are required. This adapter does not write user-level config. The same snippet is in [templates/codex-telemetry.md](../templates/codex-telemetry.md). Status: documented, not live-tested.
+
 ## Qualification
 
 Before planning, run the preflight from [CORE.md](../CORE.md) with this client's tools, including the Git host CLI and sign-in that landing needs. Codex's approval review is one of the approval checks that the preflight describes; it has refused removals during cleanup.

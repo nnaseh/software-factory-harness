@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Eval case",
+  "description": "One local command and the result the runner expects. The runner does not use a network.",
+  "type": "object",
+  "required": ["id", "description", "command", "expect"],
+  "properties": {
+    "id": { "type": "string" },
+    "description": { "type": "string" },
+    "command": {
+      "type": "string",
+      "description": "First word must be bash, python3, rg, or test. Paths must stay inside the repo. No shell operators."
+    },
+    "expect": {
+      "type": "object",
+      "required": ["exit_code", "stdout_contains"],
+      "properties": {
+        "exit_code": { "type": "integer" },
+        "stdout_contains": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

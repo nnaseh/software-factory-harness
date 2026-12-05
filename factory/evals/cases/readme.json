@@ -1,0 +1,9 @@
+{
+  "id": "readme-present",
+  "description": "The repo README is on disk",
+  "command": "test -f README.md",
+  "expect": {
+    "exit_code": 0,
+    "stdout_contains": []
+  }
+}

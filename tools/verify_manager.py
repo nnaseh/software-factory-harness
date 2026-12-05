@@ -29,8 +29,9 @@ FIELDS = {
     "evidence": "id task_id gate status kind_categories input_revisions outputs checks metrics created_at method limitations",
     "checkpoint": "id project_id updated_at authority active_tasks failure_episodes decisions blockers next_actions",
     "feature_map": "id project_id updated_at source gates rows",
+    "signoff": "request_id requested_by summary risk evidence options decision decided_by decided_at notes",
 }
-LIST_FIELDS = set("roles acceptance_criteria capability_proofs dependencies inputs owned_paths attempts evidence input_revisions outputs checks assumptions blockers kind_categories metrics limitations active_tasks failure_episodes decisions next_actions rows".split())
+LIST_FIELDS = set("roles acceptance_criteria capability_proofs dependencies inputs owned_paths attempts evidence input_revisions outputs checks assumptions blockers kind_categories metrics limitations active_tasks failure_episodes decisions next_actions rows options".split())
 OBJECT_FIELDS = set("authority retry_policy budgets source_bundle resource_limits review worker gates".split())
 PATH_BOUNDARY = frozenset(" \t\r\n\"'`=,;:()[]<>")
 
@@ -235,6 +236,8 @@ def validate_record(data, allow_template=False):
             need(type(count) is int and count >= 0, "failure episode requires a nonnegative attempt_count")
             need(oneof(episode.get("status"), {"open", "resolved"}), "invalid failure episode status")
             references(episode.get("evidence"), "failure_episode.evidence")
+    if kind == "signoff" and template:
+        need(data.get("decided_by") == "", "signoff template decided_by must stay empty for a human decision")
     return errors
 
 
@@ -243,7 +246,7 @@ def verify_package(root):
     required = ["manager/HARNESS.md", "manager/CORE.md", "manager/CONTRACTS.md", "manager/SKILLS.md", "manager/HANDOFF.md", "manager/profiles/re-creation.md", "prompts/KICKOFF.md"]
     required += [f".agents/skills/{name}/SKILL.md" for name in SKILLS]
     required += [f"manager/roles/{role}.md" for role in ("explorer", "implementer", "reviewer")]
-    required += [f"manager/adapters/{provider}.md" for provider in ("codex", "claude-code")]
+    required += [f"manager/adapters/{provider}.md" for provider in ("codex", "claude-code", "antigravity")]
     required += [f"manager/adapters/{provider}-agents/em-{role}.{extension}" for provider, extension in (("codex", "toml"), ("claude", "md")) for role in ("explorer", "implementer", "reviewer")]
     for relative in required:
         if not (root / relative).is_file():

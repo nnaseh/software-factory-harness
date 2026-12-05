@@ -45,6 +45,11 @@ printf 'reverts: %s\n' "$reverts"
 printf 'revert_rate: %s\n' "$rate"
 printf 'merged_pr_or_commits: %s %s\n' "$merged_or_commits" "$merged_or_label"
 
+# Eval counts come from the runner's read-only --count mode. No cases prints zeros.
+eval_dir=$(cd -P "$(dirname "$0")" && pwd)
+eval_root=$(git rev-parse --show-toplevel)
+bash "$eval_dir/evals/run-evals.sh" --count --root "$eval_root"
+
 # Token counts come only from integer fields in factory/jobs logs.
 # A result event wins when a log has one. Nothing here is estimated.
 python3 - <<'PY'

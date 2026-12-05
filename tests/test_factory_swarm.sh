@@ -325,4 +325,132 @@ grep -q 'distinct hypotheses' <<<"$explore" || fail "exploration message: $explo
 [[ ! -s "$bins/calls" ]] || fail "rejected plan called a CLI"
 pass "exploration blocks a plan that repeats one hypothesis"
 
+# Optional agy worker. Two-worker configs stay grok then claude. Stubs only.
+two="$tmp/run-two"
+python3 "$SWARM" plan --repo "$repo" --tasks "$tmp/tasks.json" --out "$two" --config "$HARNESS/factory/config.json" >/dev/null
+python3 - "$two/state.json" <<'PY'
+import json, sys
+state = json.load(open(sys.argv[1]))
+assert [task["cli"] for task in state["tasks"]] == ["grok", "claude"], state["tasks"]
+print("two workers")
+PY
+pass "a two-worker config still plans grok then claude"
+
+cat >"$tmp/tasks3.json" <<'EOF'
+{
+  "tasks": [
+    {"id": "t1", "prompt": "one", "hypothesis": "h1"},
+    {"id": "t2", "prompt": "two", "hypothesis": "h2"},
+    {"id": "t3", "prompt": "three", "hypothesis": "h3"}
+  ]
+}
+EOF
+python3 - "$tmp/agy.json" "$tmp/bad-order.json" "$tmp/agy-middle.json" "$tmp/bad-role.json" <<'PY'
+import json, sys
+base_roles = {"manager": "opus", "implement": "sonnet", "review": "haiku"}
+agy_roles = {"manager": "agy-plan", "implement": "agy-plan", "review": "agy-plan"}
+def dump(path, names):
+    workers = {}
+    for name in names:
+        roles = agy_roles if name == "agy" else base_roles
+        workers[name] = {"roles": roles}
+    json.dump({"exploration": 0.5, "workers": workers}, open(path, "w"))
+dump(sys.argv[1], ["grok", "claude", "agy"])
+dump(sys.argv[2], ["claude", "grok"])
+dump(sys.argv[3], ["grok", "agy", "claude"])
+bad = {"exploration": 0.5, "workers": {
+    "grok": {"roles": base_roles},
+    "claude": {"roles": base_roles},
+    "agy": {"roles": {"manager": "Bad", "implement": "agy-plan", "review": "agy-plan"}},
+}}
+json.dump(bad, open(sys.argv[4], "w"))
+PY
+for cfg in "$tmp/bad-order.json" "$tmp/agy-middle.json" "$tmp/bad-role.json"; do
+  set +e
+  order_out=$(python3 "$SWARM" plan --repo "$repo" --tasks "$tmp/tasks.json" --out "$tmp/rejected-$RANDOM" --config "$cfg" 2>&1)
+  order_code=$?
+  set -e
+  [[ "$order_code" -ne 0 ]] || fail "bad workers were accepted: $cfg $order_out"
+done
+grep -q 'grok then claude' <<<"$(python3 "$SWARM" plan --repo "$repo" --tasks "$tmp/tasks.json" --out "$tmp/rejected-order" --config "$tmp/bad-order.json" 2>&1 || true)" \
+  || fail "order error did not name grok then claude"
+pass "agy is rejected unless it is the third worker, and its roles stay safe tokens"
+
+bins3="$tmp/bins3"
+mkdir -p "$bins3"
+cat >"$bins3/grok" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$0" >> "$(dirname "$0")/calls"
+printf 'pwd=%s\n' "$PWD"
+printf '%s\n' "$PWD" > "$PWD/stamp-dir"
+printf '%s\n' "$(basename "$0")" > "$PWD/stamp-cli"
+EOF
+cp "$bins3/grok" "$bins3/claude"
+cp "$bins3/grok" "$bins3/agy"
+chmod +x "$bins3/grok" "$bins3/claude" "$bins3/agy"
+run3="$tmp/run-agy"
+python3 "$SWARM" plan --repo "$repo" --tasks "$tmp/tasks3.json" --out "$run3" --config "$tmp/agy.json" >/dev/null
+printf 'APPROVED\n' | python3 "$SWARM" approve-plan --run "$run3" >/dev/null
+python3 "$SWARM" run --run "$run3" --bin-dir "$bins3" >/dev/null
+[[ "$(python3 "$SWARM" status --run "$run3")" == "awaiting-merge-approval" ]] || fail "agy run state"
+python3 - "$run3" "$repo" <<'PY'
+import json, sys
+from pathlib import Path
+run, repo = Path(sys.argv[1]), Path(sys.argv[2])
+state = json.loads((run / "state.json").read_text())
+assert [task["cli"] for task in state["tasks"]] == ["grok", "claude", "agy"]
+for task in state["tasks"]:
+    record = json.loads((run / "logs" / f"{task['id']}.json").read_text())
+    argv = record["argv"]
+    blob = "\n".join(argv)
+    assert record["cwd"] == task["worktree"]
+    assert Path(record["cwd"]).resolve() != repo.resolve()
+    assert "--dangerously" not in blob
+    assert "accept-edits" not in blob
+    if task["cli"] == "agy":
+        assert Path(argv[0]).name == "agy"
+        assert argv[1] == "--print"
+        assert argv[3:7] == ["--mode", "plan", "--output-format", "text"]
+        assert "--cwd" not in argv
+        assert "manager: agy-plan" in argv[2]
+        assert argv[argv.index("--mode") + 1] == "plan"
+        assert (Path(record["cwd"]) / "stamp-dir").read_text().strip() == record["cwd"]
+print("agy argv is plan mode in the worktree")
+PY
+pass "agy is an optional third worker and stays in plan mode"
+
+python3 - "$SWARM" <<'PY'
+import os, sys
+from pathlib import Path
+path = sys.argv[1]
+ns = {"__name__": "swarm_mod", "__file__": path}
+exec(compile(Path(path).read_text(encoding="utf-8"), path, "exec"), ns)
+binary = "/tmp/agy"
+prompt = "read the tree"
+ok = [binary, "--print", prompt, "--mode", "plan", "--output-format", "text"]
+ns["assert_safe"](ok)
+ns["assert_safe"]([binary, "--print", "never pass --dangerously-skip-permissions", "--mode", "plan", "--output-format", "text"])
+
+def rejected(argv):
+    try:
+        ns["assert_safe"](argv)
+    except SystemExit:
+        return True
+    return False
+
+assert rejected([binary, "--print", prompt, "--mode", "auto", "--output-format", "text"])
+assert rejected([binary, "--print", prompt, "--mode", "accept-edits", "--output-format", "text"])
+assert rejected([binary, "--print", prompt, "--mode=auto"])
+assert rejected([binary, "--dangerously-skip-permissions", "--print", prompt])
+os.environ["GOOGLE_API_KEY"] = "fixture"
+os.environ["GEMINI_API_KEY"] = "fixture"
+os.environ["ANTHROPIC_API_KEY"] = "fixture"
+env = ns["child_env"](None)
+assert "GOOGLE_API_KEY" not in env
+assert "GEMINI_API_KEY" not in env
+assert "ANTHROPIC_API_KEY" not in env
+print("agy edit modes and provider keys are refused")
+PY
+pass "agy edit modes and provider API keys are refused"
+
 echo "ALL PASS"

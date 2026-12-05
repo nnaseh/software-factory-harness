@@ -1,0 +1,30 @@
+{
+  "name": "codex",
+  "description": "Manager adapter for the Codex client. Not an entry in the default swarm roster.",
+  "version": "1.0.0",
+  "url": "stdio:codex",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/adapters/codex.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "codex-adapter",
+      "name": "Codex adapter",
+      "description": "Bind explorer, implementer, and reviewer roles in a Codex session.",
+      "tags": ["worker", "codex"]
+    }
+  ],
+  "x-harness": {
+    "role": "worker",
+    "adapter": "manager/adapters/codex.md",
+    "permissions": "owned-writes"
+  }
+}

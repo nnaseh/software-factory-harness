@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "file:interop/a2a/agent-card.schema.json",
+  "title": "Local AgentCard",
+  "description": "Subset of an A2A v1.0 AgentCard for files on disk. url is a file: or stdio: value. Nothing in this tree is served.",
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "version",
+    "url",
+    "provider",
+    "capabilities",
+    "defaultInputModes",
+    "defaultOutputModes",
+    "skills",
+    "x-harness"
+  ],
+  "properties": {
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "version": { "type": "string" },
+    "url": { "type": "string" },
+    "provider": {
+      "type": "object",
+      "required": ["organization", "url"],
+      "properties": {
+        "organization": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["streaming", "pushNotifications", "stateTransitionHistory"],
+      "properties": {
+        "streaming": { "type": "boolean" },
+        "pushNotifications": { "type": "boolean" },
+        "stateTransitionHistory": { "type": "boolean" }
+      }
+    },
+    "defaultInputModes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "defaultOutputModes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description", "tags"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "x-harness": {
+      "type": "object",
+      "required": ["role", "adapter", "permissions"],
+      "properties": {
+        "role": { "type": "string" },
+        "adapter": { "type": "string" },
+        "permissions": {
+          "type": "string",
+          "enum": ["read-only", "plan", "owned-writes"]
+        }
+      }
+    }
+  }
+}
