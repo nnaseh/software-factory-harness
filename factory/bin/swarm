@@ -9,12 +9,14 @@
   swarm status --run DIR
 
 plan records the roster and stops. run refuses without a plan approval that
-matches this plan, then starts grok and claude headless and writes logs.
+matches this plan, then starts the configured workers headless and writes logs.
 merge refuses without a later merge approval, then writes a draft handoff
 labeled factory:needs-human. It does not merge and it does not push.
 
 Model roles come from config.json workers: opus manages, sonnet implements,
-haiku reviews. exploration is read by factory/swarm-health.sh.
+haiku reviews. An optional third worker, agy, may use any safe role string and
+is started only in plan mode. It is not in the default config. exploration is
+read by factory/swarm-health.sh.
 """
 
 import argparse
@@ -31,6 +33,8 @@ HEALTH = FACTORY / "swarm-health.sh"
 DEFAULT_CONFIG = FACTORY / "config.json"
 ROLES = {"manager": "opus", "implement": "sonnet", "review": "haiku"}
 WORKER_ORDER = ("grok", "claude")
+OPTIONAL_WORKER = "agy"
+AGY_EDIT_MODES = {"accept-edits", "auto"}
 BANNED = ("--yolo", "--always-approve", "--dangerously", "bypasspermissions")
 SAFE_ROLE = re.compile(r"[a-z][a-z0-9._-]{0,40}")
 SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,40}")
@@ -75,10 +79,15 @@ def workers_of(cfg):
     raw = cfg.get("workers")
     if not isinstance(raw, dict):
         die("config workers must be an object with grok and claude")
-    if tuple(raw) != WORKER_ORDER:
-        die("config workers must be grok then claude")
+    names = tuple(raw)
+    if names == WORKER_ORDER:
+        order = WORKER_ORDER
+    elif names == (*WORKER_ORDER, OPTIONAL_WORKER):
+        order = names
+    else:
+        die("config workers must be grok then claude, with optional agy as the third worker")
     specs = []
-    for name in WORKER_ORDER:
+    for name in order:
         body = raw[name]
         if not isinstance(body, dict):
             die(f"workers.{name} must be an object")
@@ -87,7 +96,9 @@ def workers_of(cfg):
             die(f"workers.{name}.roles is missing")
         for key, want in ROLES.items():
             got = roles.get(key)
-            if got != want or not isinstance(got, str) or not SAFE_ROLE.fullmatch(got):
+            if not isinstance(got, str) or not SAFE_ROLE.fullmatch(got):
+                die(f"workers.{name}.roles.{key} must be a safe role string")
+            if name != OPTIONAL_WORKER and got != want:
                 die(f"workers.{name}.roles.{key} must be {want}")
         specs.append(name)
     return specs
@@ -127,17 +138,27 @@ def git(repo, *args):
 
 def assert_safe(argv):
     skip_next = False
-    for arg in argv:
+    agy = bool(argv) and Path(argv[0]).name == "agy"
+    for index, arg in enumerate(argv):
         if skip_next:
             skip_next = False
             continue
-        if arg == "-p":
+        if arg in {"-p", "--print"}:
             skip_next = True
             continue
         low = arg.lower()
         for bad in BANNED:
             if bad in low:
                 die(f"refusing banned flag in argv: {bad}")
+        if not agy:
+            continue
+        mode = ""
+        if arg == "--mode" and index + 1 < len(argv):
+            mode = argv[index + 1]
+        elif arg.startswith("--mode="):
+            mode = arg.split("=", 1)[1]
+        if mode in AGY_EDIT_MODES:
+            die(f"refusing agy edit mode: {mode}")
 
 
 def prompt_for(task, roles):
@@ -165,6 +186,9 @@ def argv_for(binary, cli, prompt, worktree, roles):
             str(binary), "-p", prompt, "--cwd", str(worktree),
             "--model", roles["implement"], "--agents", agents,
         ]
+    elif cli == "agy":
+        # No --cwd flag. cmd_run sets the process working directory to the worktree.
+        argv = [str(binary), "--print", prompt, "--mode", "plan", "--output-format", "text"]
     else:
         die(f"unknown cli {cli}")
     assert_safe(argv)
@@ -176,6 +200,7 @@ def child_env(bin_dir):
     for key in (
         "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "CLAUDE_API_KEY",
         "GH_TOKEN", "GITHUB_TOKEN", "HARNESS_ALLOW_PUSH",
+        "GOOGLE_API_KEY", "GEMINI_API_KEY",
     ):
         env.pop(key, None)
     if bin_dir:
@@ -226,10 +251,11 @@ def cmd_plan(args):
     roster = []
     for index, task in enumerate(tasks):
         cli = names[index % len(names)]
+        configured = cfg["workers"][cli]["roles"]
         roster.append({
             **task,
             "cli": cli,
-            "roles": dict(ROLES),
+            "roles": {key: configured[key] for key in ROLES},
             "approach": cli,
             "worktree": str(repo / ".worktrees" / "swarm" / out.name / task["id"]),
             "branch": f"swarm/{out.name}/{task['id']}",
