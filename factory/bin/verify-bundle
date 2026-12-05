@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Write round-N/verifier-input/ for one job: spec, diff, and checks.log only.
+
+Usage:
+  verify-bundle <job-id>
+
+The directory is an allowlist. build.md, transcripts, the plan, and other job
+files are never copied in. Extra files already in the directory are removed.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ALLOWED = ("spec.md", "diff.patch", "checks.log")
+
+
+def factory_root():
+    override = os.environ.get("HARNESS_FACTORY_ROOT")
+    if override:
+        return Path(override).resolve()
+    return Path(__file__).resolve().parents[2]
+
+
+def die(msg, code=1):
+    print(f"verify-bundle: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def git(worktree, *args):
+    res = subprocess.run(["git", *args], cwd=worktree, capture_output=True, text=True)
+    if res.returncode != 0:
+        die(f"`git {' '.join(args)}` failed: {(res.stderr or res.stdout).strip()}")
+    return res.stdout
+
+
+def spec_source(folder):
+    for name in ("spec.md", "plan.md"):
+        path = folder / name
+        if path.is_file():
+            return path
+    die("no spec.md (or plan.md) in the job folder")
+
+
+def clear_extras(dest):
+    dest.mkdir(parents=True, exist_ok=True)
+    for path in dest.iterdir():
+        if path.name not in ALLOWED:
+            if path.is_symlink() or path.is_file():
+                path.unlink()
+            else:
+                die(f"refusing leftover {path.name} in verifier-input")
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0].startswith("-"):
+        die(__doc__.strip())
+    repo = factory_root()
+    factory = repo / "factory"
+    config = json.loads((factory / "config.json").read_text(encoding="utf-8"))
+    job_id = argv[0]
+    folder = factory / "jobs" / job_id
+    job_path = folder / "job.json"
+    if not job_path.is_file():
+        die(f"no job {job_id}")
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    round_n = job.get("round") or 0
+    if round_n < 1:
+        die(f"{job_id} hasn't started a build round")
+    round_dir = folder / f"round-{round_n}"
+    checks = round_dir / "checks.log"
+    if not checks.is_file():
+        die(f"missing {checks.relative_to(factory.parent)}")
+    worktree = job.get("worktree")
+    if not worktree:
+        die("job has no worktree")
+    base = config.get("base_branch") or "main"
+    diff = git(worktree, "diff", f"origin/{base}...HEAD")
+    dest = round_dir / "verifier-input"
+    clear_extras(dest)
+    (dest / "spec.md").write_text(spec_source(folder).read_text(encoding="utf-8"), encoding="utf-8")
+    (dest / "diff.patch").write_text(diff, encoding="utf-8")
+    (dest / "checks.log").write_text(checks.read_text(encoding="utf-8"), encoding="utf-8")
+    leftover = sorted(p.name for p in dest.iterdir() if p.name not in ALLOWED)
+    if leftover:
+        die("allowlist leaked: " + ", ".join(leftover))
+    names = ", ".join(ALLOWED)
+    print(f"{job_id}: round-{round_n}/verifier-input ({names})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

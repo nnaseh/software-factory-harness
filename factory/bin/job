@@ -367,6 +367,40 @@ def check_reviews_done(job):
     require(not bad, f"first line isn't a verdict in review-{bad[0]}.md" if bad else "")
 
 
+def builder_name(job):
+    """Builder worker name when the job recorded one. Missing is a documented limit."""
+    agents = job.get("agents") or {}
+    if isinstance(agents, dict):
+        name = agents.get("builder")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    name = job.get("builder")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return None
+
+
+def check_verifier(job):
+    """Independent verifier must PASS this HEAD before the approver.
+
+    VERIFIER_BY must differ from the builder name when that name is on the job.
+    The field is a label, not authentication.
+    """
+    path = round_dir(job) / "verifier.md"
+    require(path.is_file(), "verifier.md is missing; the independent verifier must sign off before the approver")
+    fields = header(path)
+    require(fields.get("VERIFIER") == "PASS",
+            f"verifier.md starts with VERIFIER: {fields.get('VERIFIER') or first_line(path)!r}, not PASS")
+    head = git(job, "rev-parse", "HEAD").stdout.strip()
+    got = fields.get("COMMIT")
+    require(got == head, f"verifier COMMIT {got or '-'} does not match HEAD {head}")
+    by = fields.get("VERIFIER_BY")
+    require(by, "verifier.md needs VERIFIER_BY")
+    builder = builder_name(job)
+    require(not builder or by != builder,
+            "VERIFIER_BY matches the builder; a builder-written verifier.md does not count")
+
+
 def next_round(job):
     job["round"] += 1
     round_dir(job).mkdir(exist_ok=True)
@@ -473,6 +507,7 @@ def advance(job, stage):
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
         if stage == "approve":
             require(not changes, f"reviews want CHANGES: {', '.join(changes)}")
+            check_verifier(job)
         else:
             require(changes, "every review passed")
             last = job["round"] >= job["round_limit"]
@@ -488,6 +523,7 @@ def advance(job, stage):
         line = first_line(d / "decision.md")
         require(stage == "needs-human", "auto-merge is disabled; the only legal move is needs-human")
         require(line == "ESCALATE", f"decision.md starts with {line!r}, not ESCALATE")
+        check_verifier(job)
 
     elif old == "needs-human":
         feedback = sorted(d.glob("feedback-*.md"))
