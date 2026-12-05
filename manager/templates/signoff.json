@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "signoff",
+  "template": true,
+  "id": "SIGNOFF_ID",
+  "request_id": "",
+  "requested_by": "",
+  "summary": "",
+  "risk": "",
+  "evidence": [],
+  "options": [],
+  "decision": "",
+  "decided_by": "",
+  "decided_at": "",
+  "notes": ""
+}
