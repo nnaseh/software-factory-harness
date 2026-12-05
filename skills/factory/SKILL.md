@@ -222,7 +222,7 @@ plan, then stops again until a person approves the merge. The second approval
 writes a draft handoff. It does not merge.
 
 `exploration` in `factory/config.json` is 0 (exploit one hypothesis) through
-1 (a distinct hypothesis per parallel attempt). Arena and swarm require
+1 (a distinct hypothesis per parallel attempt). Parallel attempts require
 `factory/swarm-health.sh --require-hypotheses N` distinct hypotheses for N
 attempts. `factory/swarm-health.sh` with no extra mode prints the five swarm
 rules from `factory/jobs/` and `.harness/findings.log`. `factory/replay.sh`

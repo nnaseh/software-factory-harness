@@ -77,38 +77,19 @@ for path in sorted(SKILLS.rglob("*.md")):
         errors.append(f"{path.relative_to(ROOT)}: missing skill link {raw}")
 
 BASE = {
-    "architect", "archify", "icm-architect", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
-    "correct", "create-formal-verification-skill", "create-verification-skill",
-    "factory-help", "factory-mode", "factory-setup", "figure-it-out", "how",
-    "in-your-own-words", "interrogate", "ketchup-video", "ketchup",
-    "maintain-formal-verification-skill", "maintain-verification-skill", "make-bot-ui",
-    "no-comments", "principle-attack-the-premise", "principle-boundary-discipline",
-    "principle-build-the-lever", "principle-encode-lessons-in-structure",
-    "principle-exhaust-the-design-space", "principle-experience-first",
-    "principle-explain-the-number", "principle-fix-root-causes",
-    "principle-foundational-thinking", "principle-guard-the-context-window",
-    "principle-laziness-protocol", "principle-make-operations-idempotent",
-    "principle-migrate-callers-then-delete-legacy-apis", "principle-minimize-reader-load",
-    "principle-model-the-domain", "principle-never-block-on-the-human",
-    "principle-outcome-oriented-execution", "principle-prove-it-works",
-    "principle-redesign-from-first-principles",
-    "principle-separate-before-serializing-shared-state",
-    "principle-sequence-verifiable-units", "principle-subtract-before-you-add",
-    "principle-test-behavior-not-implementation", "principle-type-system-discipline",
-    "recall", "reflect", "sharpen", "show-me-your-work", "statechart", "structured-extract", "swarm", "tdd",
-    "teach", "technical-writing", "typescript-best-practices", "unslop", "why",
-}
-HARNESS_SKILLS = {
-    "factory", "project-memory", "engineering-evidence", "engineering-reporting",
-    "engineering-change",
+    "architect", "attack-the-premise", "blast-radius", "boundary-review",
+    "engineering-change", "engineering-evidence", "engineering-reporting",
+    "experience-review", "factory", "factory-mode", "interrogate",
+    "project-memory", "prove-it-works", "repeated-mistakes", "runtime-proof",
+    "structured-extract", "tdd", "typescript-practices", "workspace-architect",
 }
 found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
-if found != BASE | HARNESS_SKILLS:
+if found != BASE:
     errors.append(
         "skill tree mismatch: missing "
-        + ", ".join(sorted((BASE | HARNESS_SKILLS) - found))
+        + ", ".join(sorted(BASE - found))
         + "; unexpected "
-        + ", ".join(sorted(found - BASE - HARNESS_SKILLS))
+        + ", ".join(sorted(found - BASE))
     )
 
 def same_tree(link, canonical):

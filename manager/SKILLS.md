@@ -12,9 +12,9 @@ There is one copy of each skill. `.agents/skills/<name>` is the tool-neutral lin
 | `engineering-change` | Manager for an explicit baseline change | Preserve the baseline, assess impact, delegate, compare, and record acceptance. |
 
 Load each skill from its `SKILL.md` in this harness.
-FreeCAD, OpenFOAM, KiCad, Blender, and project-specific skills remain deferred.
+Domain tools and project-specific skills remain deferred.
 
-`install.sh` copies the `skills/` tree into the target and keeps the relative symlinks, by hand, one repo at a time. It does not write a second copy of a skill. Credit for the bundled tree is in `skills/CREDITS.md`.
+`install.sh` copies the `skills/` tree into the target and keeps the relative symlinks, by hand, one repo at a time. It does not write a second copy of a skill.
 
 ## Install or adopt in an active project
 

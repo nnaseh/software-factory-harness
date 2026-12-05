@@ -2,15 +2,23 @@
 
 Local template for a factory loop on one private repo at a time. Nothing here installs itself.
 
-![Harness architecture](docs/img/architecture.svg)
-
-[Open the interactive architecture diagram](docs/architecture.html).
+```
+issue (label: factory)
+   |
+   v
+factory/bin/job  --->  plan approved by a person
+   |
+   v
+factory/bin/swarm  --->  one git worktree per worker (grok, claude, optional agy in plan mode)
+   |
+   v
+factory/bin/gate  --->  factory/checks.sh, then the same checks on a clean checkout
+   |
+   v
+independent verifier  --->  review  --->  person merges
+```
 
 ## How a job flows
-
-![How a job flows](docs/img/job-flow.svg)
-
-[Open the interactive job-flow diagram](docs/job-flow.html).
 
 An issue labeled `factory` enters the queue. A person approves the plan before any worktree exists. [factory/bin/job](factory/bin/job) and [factory/bin/swarm](factory/bin/swarm) then give grok and claude one worktree each. [factory/bin/gate](factory/bin/gate) runs `factory/checks.sh` and, when replication is on, runs it again on a clean checkout. A pass is handed on only when that replay matches. A later approval records a draft pull request labeled `factory:needs-human`. The owner merges. `job merge` refuses.
 
@@ -22,7 +30,7 @@ An issue labeled `factory` enters the queue. A person approves the plan before a
 
 Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) in this repo runs `tests/*.sh`, `tests/*.py`, and the verifier scripts under `tools/`. A checkout that has none of those project checks still exits 1 and prints the placeholder. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
 
-Use [skills/icm-architect](skills/icm-architect/SKILL.md) when you want to design a new ICM workspace or audit an existing folder's layout. It is a pinned vendored skill (MIT). Do not restructure this harness with it. To check that `AGENTS.md` and `CONTEXT.md` contracts in an ICM workspace resolve, run `bash factory/check-walk.sh /path/to/workspace`.
+To design a staged workspace, use [skills/workspace-architect](skills/workspace-architect/SKILL.md). To check that `AGENTS.md` and `CONTEXT.md` links resolve, run `bash factory/check-walk.sh /path/to/workspace`.
 
 ## Commands
 
@@ -47,7 +55,7 @@ Use [skills/icm-architect](skills/icm-architect/SKILL.md) when you want to desig
 
 `scripts/map_repo.py` writes `CODE_MAP.md`: each source file, then its symbols and a one-line doc, plus headings from Markdown. Check that file before searching or reading a file whole. `--check` exits 1 when the map is stale.
 
-Ignore paths come from one list, `factory/templates/ignore-paths.txt`. Setup copies it to `.harness/ignore-paths.txt` for the map, and renders each tool's own ignore or deny file from that list. This repo also skips `skills/` in the map so the vendored tree does not dominate it.
+Ignore paths come from one list, `factory/templates/ignore-paths.txt`. Setup copies it to `.harness/ignore-paths.txt` for the map, and renders each tool's own ignore or deny file from that list. This repo also skips `skills/` in the map so the skill tree does not dominate it.
 
 `factory/bin/rtk-wrap` runs a command as given. When `rtk` is already on `PATH`, worker and gate output goes through `rtk run`. The harness does not install or initialize it.
 
@@ -63,19 +71,19 @@ Ignore paths come from one list, `factory/templates/ignore-paths.txt`. Setup cop
 
 ## Job states
 
-![Job states](docs/img/job-states.svg)
-
-[Open the interactive job-state diagram](docs/job-states.html).
+```
+intake -> spec -> build -> gate -> review -> approve -> needs-human -> merged
+   |        |        ^       |        |
+   |        |        +-------+--------+   (retry rounds)
+   +--> needs-info / rejected
+```
 
 This is `job advance`. The top row is intake, spec, build, gate, review. The unlabeled intake arrow is ACCEPT, after route records agents. Approve only escalates to needs-human. Terminals are merged and rejected. needs-human waits for a person. The queue can mark a job merged from any unfinished stage once the pull request is MERGED. `merging` is leftover: nothing enters it, and advance sends it to needs-human. `job flow` is the other machine: issue, plan, implement, verify, draft.
 
 ## Skills
 
-64 skills live under `skills/`, counted as `SKILL.md` files one level down. Sources: [skills/CREDITS.md](skills/CREDITS.md).
+The skills under `skills/` are our own. Run `factory/bin/pick-skill` to choose one.
 
-## Credits
+## Licence notices
 
-Bundled skills in `skills/` come from Lauren Tan's pstack (cursor/plugins).
-Swarm health ideas inspired by ArkenOS Optimus-1.2 (Iacon Autonomics).
-Issue, plan, implement, verify, and draft pull request flow adapted from Addy Osmani's Factory, https://github.com/addyosmani/factory, MIT license.
-Per-task worktrees and separate plan and merge approvals adapted from Ultraswarm, https://github.com/fubak/ultraswarm, MIT license.
+See [NOTICE](NOTICE).

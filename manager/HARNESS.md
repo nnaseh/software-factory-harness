@@ -1,6 +1,6 @@
 # Harness policy
 
-The skill tree in `skills/` is the base. Read [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md) first. Match the task to a playbook. Read each principle skill you apply. Put a rule in the first place that can enforce it: architecture, then a deterministic check, then runtime verification and `.harness/feature-map.md`, then prose. `skills/correct` is how a repeated correction becomes a check. The issue loop (`skills/factory`), the manager roles, and the rules below plug onto that base.
+The skill tree in `skills/` is the base. Read [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md) first. Match the task to a playbook. Run `factory/bin/pick-skill` and read only that skill. Put a rule in the first place that can enforce it: architecture, then a deterministic check, then runtime verification and `.harness/feature-map.md`, then prose. `skills/repeated-mistakes` is how a repeated correction becomes a check. The issue loop (`skills/factory`), the manager roles, and the rules below plug onto that base.
 
 Shared behavior for this factory harness. Claude Code, Codex, and Grok read it from here.
 

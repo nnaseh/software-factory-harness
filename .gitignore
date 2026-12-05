@@ -2,9 +2,5 @@
 /.worktrees/
 __pycache__/
 *.pyc
-.archify/
-docs/*.finalize*.json
-docs/*.browser-check.json
-docs/*.delivery.json
 
 .DS_Store

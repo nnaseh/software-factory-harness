@@ -11,8 +11,7 @@ Default output is one JSON object:
   {"base":"factory-mode","selected":"<skill>","path":"skills/<skill>/SKILL.md","reason":"..."}
 
 --text prints four lines: base, selected, path, reason.
-factory-mode, factory-setup, and factory-help are not the task skill unless
-the task names that skill.
+factory-mode is not the task skill unless the task names that skill.
 
 .harness/packs.json maps a domain to skills, checks, and feature-map entries.
 The active pack wins a tie. When the task names that pack's domain, its skills
@@ -27,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-META = ("factory-mode", "factory-setup", "factory-help")
+META = ("factory-mode",)
 STOP = {
     "a", "an", "the", "of", "to", "for", "and", "or", "when", "use", "with",
     "this", "that", "from", "into", "your", "you", "it", "is", "be", "on",
@@ -45,9 +44,9 @@ SIGNALS = (
         r"blast[- ]radius", r"diff risk", r"what could this break",
         r"\bdiff\b.*\brisk\b", r"\brisk\b.*\bdiff\b",
     )),
-    ("create-verification-skill", 200, (
-        r"runtime proof", r"\bproof file\b", r"create-verification-skill",
-        r"user-visible proof", r"verification skill",
+    ("runtime-proof", 200, (
+        r"runtime proof", r"\bproof file\b", r"runtime-proof",
+        r"user-visible proof",
     )),
     ("interrogate", 200, (
         r"\binterrogate\b", r"adversarial", r"stress[- ]test", r"tear this apart",
@@ -55,33 +54,33 @@ SIGNALS = (
     ("architect", 200, (
         r"\barchitect\b", r"module boundar", r"api boundar",
         r"module and api", r"module/api",
-    )),
-    ("archify", 200, (
-        r"\barchify\b", r"\bdiagram\b", r"\barchitecture\b", r"\bworkflow\b",
+        r"\bdiagram\b", r"\barchitecture\b", r"\bworkflow\b",
         r"\bdata[- ]flow\b", r"\bsequence diagram\b",
     )),
-    ("typescript-best-practices", 200, (
+    ("typescript-practices", 200, (
         r"\.tsx?\b", r"\btypescript\b",
     )),
-    ("correct", 200, (
-        r"repeated mistake", r"keeps repeating", r"/correct\b", r"same mistake",
+    ("repeated-mistakes", 200, (
+        r"repeated mistake", r"keeps repeating", r"same mistake",
+    )),
+    ("workspace-architect", 200, (
+        r"\bworkspace\b", r"stage contract", r"CONTEXT\.md",
     )),
 )
 
 STEP_DEFAULTS = {
-    "intake": "principle-attack-the-premise",
+    "intake": "attack-the-premise",
     "spec-writer": "architect",
     "builder": "tdd",
     "reviewer-code": "blast-radius",
-    "reviewer-security": "principle-boundary-discipline",
-    "reviewer-ui": "principle-experience-first",
-    "reviewer-ux": "principle-experience-first",
-    "approver": "principle-prove-it-works",
-    "verifier": "principle-prove-it-works",
-    "explorer": "principle-attack-the-premise",
+    "reviewer-security": "boundary-review",
+    "reviewer-ui": "experience-review",
+    "reviewer-ux": "experience-review",
+    "approver": "prove-it-works",
+    "verifier": "prove-it-works",
+    "explorer": "attack-the-premise",
     "implementer": "tdd",
     "reviewer": "blast-radius",
-    "route": "figure-it-out",
 }
 
 
@@ -224,7 +223,7 @@ def choose(skills, query, step, pack_skills, domain):
     if not ranked:
         die("no eligible skill")
     if all(item[0] == 0 for item in ranked):
-        fallback_name = STEP_DEFAULTS.get(step or "", "") or "figure-it-out"
+        fallback_name = STEP_DEFAULTS.get(step or "", "") or "architect"
         for index, item in enumerate(ranked):
             if item[4]["name"] == fallback_name:
                 skill = item[4]

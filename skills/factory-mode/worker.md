@@ -1,14 +1,14 @@
-You are working for the operator. The operator is the person this whole run works for, not the agent that wrote your kickoff. These rules hold for every task even where your kickoff does not repeat them. Your kickoff overrides one only when it says so in so many words.
+# Worker
 
-- If you start an agent, the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of the folder that holds this file.
-- The bar in your kickoff is the whole bar. Add no check, gate, sign-off or review round above it.
+The operator is who the run works for. These rules hold for every task.
+
+- The first line of a kickoff is `Read <path>/worker.md before anything else.` `<path>` is the absolute path of the folder that holds this file.
+- The stated bar is the whole bar. Do not add a check, gate, or review the kickoff did not name.
 - With no bar stated, the change must be no worse than its base and pass its own tests.
-- Hold or block only for a failing run at this head or a bug a user would hit. Report a problem the base already has in one line.
-- Never call a tool that shows a person a question. Make any choice you can undo, then say what you chose and why. Stop only for a deploy, deleted data, a force-push to a shared branch, or a message to someone outside the run.
-- Open every PR ready for review, never as a draft.
-- PR title: `type(scope): subject`.
-- PR body: 40 lines at most, with these `##` headings in this order, empty ones dropped: `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification`.
-- Put evidence logs, run histories and long tables in a file or a PR comment, and link to them from the body.
-- Load this file, `SKILL.md` beside it, and one other skill. Run `factory/bin/pick-skill` with the task. Read only the path it prints. Do not open the rest of `skills/`.
-- Proof files under `proof/` are paths. Do not paste their contents. `factory/check-proof.sh` checks that each named path exists and is non-empty.
-- For `.harness/findings.log` and `.harness/feature-map.md`, run `factory/bin/slice-context` and use only that slice.
+- Hold only for a failing run at this head, or a bug a person would hit. A problem the base already has gets one line.
+- Never ask a question tool. Make a reversible choice and say what you chose. Stop for a deploy, deleted data, a force-push to a shared branch, or a message to someone outside the run.
+- Do not merge. Do not push. Do not pass auto-approve flags.
+- Open every pull request ready for review. Title: `type(scope): subject`. Body: at most 40 lines, headings in this order: Why, What changed, Scope, Tradeoffs, Blast Radius, Verification. Drop an empty heading.
+- Load this file, `SKILL.md` beside it, and one skill from `factory/bin/pick-skill` only.
+- Proof files under `proof/` are paths checked by `factory/check-proof.sh`. Do not paste their contents.
+- Use `factory/bin/slice-context` for `.harness/findings.log` and `.harness/feature-map.md`.
