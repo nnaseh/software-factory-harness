@@ -16,7 +16,7 @@ labeled factory:needs-human. It does not merge and it does not push.
 Model roles come from config.json workers: opus manages, sonnet implements,
 haiku reviews. An optional third worker, agy, may use any safe role string and
 is started only in plan mode. It is not in the default config. exploration is
-read by factory/swarm-health.sh.
+read by factory/swarm-health.sh. child_env turns documented telemetry off.
 """
 
 import argparse
@@ -38,6 +38,21 @@ AGY_EDIT_MODES = {"accept-edits", "auto"}
 BANNED = ("--yolo", "--always-approve", "--dangerously", "bypasspermissions")
 SAFE_ROLE = re.compile(r"[a-z][a-z0-9._-]{0,40}")
 SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,40}")
+# Documented opt-outs for every worker. Assignment overrides an inherited value.
+# Not live-tested against network traffic. Status is in factory/GUARDRAILS.md.
+TELEMETRY_OFF = {
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "DO_NOT_TRACK": "1",
+    "GROK_TELEMETRY_ENABLED": "0",
+    "GROK_TELEMETRY_TRACE_UPLOAD": "0",
+    "GROK_TELEMETRY_MIXPANEL_ENABLED": "0",
+    "GROK_EXTERNAL_OTEL": "0",
+    "RTK_TELEMETRY_DISABLED": "1",
+    "OLLAMA_NO_CLOUD": "1",
+}
 
 
 def die(msg, code=1):
@@ -203,6 +218,7 @@ def child_env(bin_dir):
         "GOOGLE_API_KEY", "GEMINI_API_KEY",
     ):
         env.pop(key, None)
+    env.update(TELEMETRY_OFF)
     if bin_dir:
         env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
     return env
