@@ -175,8 +175,8 @@ def gate(job_id, merge):
 
 def hook():
     event = json.load(sys.stdin)
-    if event.get("stop_hook_active"):
-        sys.exit(0)  # one nudge per stop; the gate decides
+    # stop_hook_active is not a pass. A second stop after a failure still runs
+    # the checks and still exits 2 when they fail, matching stop-verify.sh.
     with open(Path(event["agent_transcript_path"]).expanduser()) as f:
         content = json.loads(f.readline())["message"]["content"]
     prompt = content if isinstance(content, str) else " ".join(b.get("text", "") for b in content)
