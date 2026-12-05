@@ -53,6 +53,12 @@ Install bundled skills only through [SKILLS.md](../SKILLS.md) when the owner is 
 - Sign-in stays a Google account action the owner performs outside the harness. The launcher does not accept a provider credential.
 - The Gemini CLI is not a worker and has no adapter here.
 
+## Telemetry
+
+"Enable Telemetry" is saved with the Google account. The owner turns it off once, in an interactive `agy /config` session. The official settings page gives that toggle no `settings.json` key. This harness does not write an agy settings file. `--disable_telemetry` is not in `agy --help` here, and the launcher does not pass it.
+
+Status: UNVERIFIED. That toggle is an owner action. `factory/config.json` does not list an agy worker. agy stays off by default until the owner confirms Enable Telemetry is off.
+
 ## Qualification
 
 Before claiming this adapter operational in a target environment, the owner has to run `agy` in `--mode plan` against a harmless read and keep the log. This package does not do that. Record the result as `NOT_RUN` until that log exists. Package checks do not qualify a live client.

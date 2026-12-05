@@ -44,3 +44,5 @@ python3 -m pip install langextract
 ```
 
 The shape follows Google langextract (extraction class, exact text, grounded offsets). See [CREDITS.md](../CREDITS.md). Live Ollama and live langextract are not part of `factory/checks.sh`.
+
+No telemetry switch is documented for langextract. The guardrails table marks that UNVERIFIED/FLAG.
