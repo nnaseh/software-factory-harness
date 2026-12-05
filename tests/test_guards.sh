@@ -126,7 +126,7 @@ git -C "$dirty" init -b main >/dev/null
 git -C "$dirty" commit --allow-empty -m "init" >/dev/null
 echo "x" > "$dirty/untracked.txt"
 set +e
-dirty_out=$(bash "$HARNESS/install.sh" "$dirty" 2>&1)
+dirty_out=$(bash "$HARNESS/install.sh" --skip-token-setup "$dirty" 2>&1)
 dirty_code=$?
 set -e
 [[ "$dirty_code" -ne 0 ]] || fail "install ran on a dirty worktree: $dirty_out"
@@ -139,7 +139,7 @@ bare="$tmp/bare.git"
 mkdir -p "$clean"
 git -C "$clean" init -b main >/dev/null
 git -C "$clean" commit --allow-empty -m "init" >/dev/null
-bash "$HARNESS/install.sh" "$clean" >/dev/null
+bash "$HARNESS/install.sh" --skip-token-setup "$clean" >/dev/null
 [[ "$(git -C "$clean" branch --show-current)" == "factory/baseline" ]] || fail "branch is $(git -C "$clean" branch --show-current)"
 [[ -f "$clean/.claude/agents/approver.md" ]] || fail "approver was not copied"
 [[ -f "$clean/factory/config.json" ]] || fail "config was not copied"

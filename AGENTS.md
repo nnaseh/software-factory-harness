@@ -1,26 +1,50 @@
-# Factory harness
+# factory-harness
 
-Read `skills/factory-mode/SKILL.md` and `skills/factory-mode/worker.md` before other instructions in this repo. Match the work to one playbook in `skills/factory-mode/playbooks/`. Run `factory/bin/pick-skill` and read only that one other skill. The issue loop, the manager roles, and the guardrails sit on that base.
+## Goal and scope
+- Goal: a repeatable loop that plans work, checks it, and hands it to a person
+- For: a person directing workers, on any kind of project
+- Constraints: private repos; the loop does not merge; the installer does not push
+- Depends on: git, and the project's own check command
+- First milestone: one checked job handed to a person
 
-## Where a rule goes
+## Tools and stack
+- bash, python3
 
-1. Remove the mistake with an API, structure, or refactor.
-2. Catch it with a deterministic check: lint, types, a test, or `.harness/banned-patterns.tsv`. `factory/checks.sh` runs `factory/check-patterns.sh` and is the shared gate. `.claude/hooks/stop-verify.sh` runs that same command.
-3. Verify behavior at runtime and record the proof. `.harness/feature-map.md` names the user path, the command, and the proof file. `skills/create-verification-skill` makes that check durable.
-4. Prose in this file last. When the same correction repeats, use `skills/correct` and `factory/promote-lessons.sh`. A repeated finding becomes a check.
+## Verify commands
+- bash factory/checks.sh
+- python3 scripts/map_repo.py --check
 
-## Issue loop
+## Folder map
+- docs — -
+- factory — Guardrails
+- guards — -
+- manager — Manager record contracts
+- prompts — Reusable project kickoff prompt
+- scripts — -
+- skills — Credits
+- tests — -
+- tools — -
 
-`skills/factory` is the plug-in for GitHub issues labeled `factory`. It routes through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Agents read `skills/factory-mode/worker.md` and the playbook for their step. The approver never merges. The owner merges a pull request labeled `factory:needs-human`.
+## Entry points
+- README.md
+- install.sh
+- factory/checks.sh
+- factory/GUARDRAILS.md
+- factory/bin/token-setup
+- scripts/map_repo.py
+- skills/factory-mode/SKILL.md
 
-## Manager
+## Context rules
+- Always check CODE_MAP.md first to locate files and symbols before searching or reading full files.
+- Read skills/factory-mode/SKILL.md and skills/factory-mode/worker.md before other instructions here.
+- Match the work to one playbook in skills/factory-mode/playbooks/. Run factory/bin/pick-skill and read only that one other skill.
+- The issue loop, the manager roles, and the guardrails sit on that base. Guardrails live in factory/GUARDRAILS.md.
 
-`manager/roles/explorer.md`, `manager/roles/implementer.md`, and `manager/roles/reviewer.md` coordinate work. They do not merge and they do not replace the issue loop. `manager/HARNESS.md` holds the shared permission rules.
-
-## Guardrails
-
-No force-push. No direct push to `main` or `master`. A merge onto `main` or `master` uses `git merge --no-ff`. `guards/push-guard.sh` blocks `git push` unless `HARNESS_ALLOW_PUSH=1` is already set for a push the owner approved. Do not pass `--yolo`, `--always-approve`, `--dangerously-*`, or `bypassPermissions`. Do not read `~/.grok/auth.json`, Keychain (`security find-*`), or `.env` files. `install.sh` is manual, one private repo at a time, and it does not push.
-
-## Read first when resuming
-
-`skills/factory-mode/SKILL.md`, `skills/factory-mode/worker.md`, `README.md`, `factory/GUARDRAILS.md`, `manager/CORE.md`.
+## Operating rules
+- Plan first for multi-file changes (short plan, wait for approval when a human is present).
+- Offload deterministic work to quick scripts instead of doing it by hand in-context.
+- Targeted line-range reads, minimal diffs.
+- Brief explanations.
+- Remove a mistake in structure, then catch it with a check, then prove it at runtime, then write prose.
+- A repeated finding becomes a check. The approver never merges.
+- install.sh is manual, one private repo at a time, and it does not push.
