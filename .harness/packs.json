@@ -15,7 +15,9 @@
         "prove-it-works",
         "attack-the-premise",
         "experience-review",
-        "workspace-architect"
+        "workspace-architect",
+        "rust-practices",
+        "design-review"
       ],
       "checks": [
         "factory/checks.sh",
@@ -32,6 +34,30 @@
       "skills": [
         "runtime-proof",
         "prove-it-works"
+      ],
+      "checks": [
+        "factory/check-proof.sh"
+      ],
+      "feature_map": [
+        "Feature name"
+      ]
+    },
+    "rust": {
+      "domain": "rust crate",
+      "skills": [
+        "rust-practices"
+      ],
+      "checks": [
+        "factory/checks.sh"
+      ],
+      "feature_map": [
+        "Feature name"
+      ]
+    },
+    "design": {
+      "domain": "ui design review",
+      "skills": [
+        "design-review"
       ],
       "checks": [
         "factory/check-proof.sh"

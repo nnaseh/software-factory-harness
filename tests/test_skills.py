@@ -78,10 +78,11 @@ for path in sorted(SKILLS.rglob("*.md")):
 
 BASE = {
     "architect", "attack-the-premise", "blast-radius", "boundary-review",
-    "engineering-change", "engineering-evidence", "engineering-reporting",
-    "experience-review", "factory", "factory-mode", "interrogate",
-    "project-memory", "prove-it-works", "repeated-mistakes", "runtime-proof",
-    "structured-extract", "tdd", "typescript-practices", "workspace-architect",
+    "design-review", "engineering-change", "engineering-evidence",
+    "engineering-reporting", "experience-review", "factory", "factory-mode",
+    "interrogate", "project-memory", "prove-it-works", "repeated-mistakes",
+    "runtime-proof", "rust-practices", "structured-extract", "tdd",
+    "typescript-practices", "workspace-architect",
 }
 found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
 if found != BASE:

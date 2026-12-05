@@ -1,0 +1,6 @@
+# pattern	path glob	reason
+# Exceptions to .harness/banned-patterns.tsv. No active rows ship here. Tab-separated, three columns:
+#   pattern    a row's regex text or its message, copied exactly from banned-patterns.tsv
+#   path glob  shell glob, matched against the repo-relative path or the bare file name; * also matches /
+#   reason     why this use is fine. Required: a row with an empty reason fails the check.
+# Blank lines and lines starting with # are ignored. A missing file means no exceptions.
