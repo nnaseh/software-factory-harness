@@ -92,7 +92,7 @@ grep -q 'slice-context' "$HARNESS/install.sh" || fail "install.sh missing slice-
 grep -q 'check-proof.sh' "$HARNESS/install.sh" || fail "install.sh missing check-proof.sh"
 pass "pick-skill is wired into route, factory skills, and install.sh"
 
-for agent in builder intake spec-writer approver reviewer-code reviewer-security reviewer-ui reviewer-ux; do
+for agent in builder intake spec-writer approver verifier reviewer-code reviewer-security reviewer-ui reviewer-ux; do
   file="$HARNESS/.claude/agents/$agent.md"
   grep -q 'factory-mode/worker.md' "$file" || fail "$agent missing worker.md"
   grep -q 'pick-skill' "$file" || fail "$agent missing pick-skill"
@@ -102,7 +102,7 @@ for agent in builder intake spec-writer approver reviewer-code reviewer-security
     fail "$agent still points at principle skills"
   fi
 done
-for role in explorer implementer reviewer; do
+for role in explorer implementer reviewer verifier; do
   file="$HARNESS/manager/roles/$role.md"
   grep -q 'pick-skill' "$file" || fail "$role missing pick-skill"
   grep -q 'slice-context' "$file" || fail "$role missing slice-context"

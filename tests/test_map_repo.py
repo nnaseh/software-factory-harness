@@ -141,6 +141,7 @@ unsafe fn raw() {}
     def test_languages_ignores_and_rule(self):
         text = self.render()
         self.assertTrue(text.startswith(RULE + "\n"))
+        self.assertIn("## Nested instruction files\n- (none)\n", text)
         self.assertNotIn("2026-", text)
         for needle in (
             "## src/box.py",
@@ -231,6 +232,12 @@ unsafe fn raw() {}
         text = self.render()
         self.assertNotIn("node_modules", text)
         self.assertIn("## skipme/nope.py", text)
+
+    def test_nested_agents_section(self):
+        write(self.root / "docs" / "AGENTS.md", "# Docs harness\n\nLocal rules.\n")
+        text = self.render()
+        self.assertIn("## Nested instruction files\n- docs/AGENTS.md — Docs harness\n", text)
+        self.assertIn("## docs/AGENTS.md", text)
 
 
 if __name__ == "__main__":

@@ -105,8 +105,8 @@ if [[ -f "$TARGET/.harness-verify" ]]; then
   cp "$TARGET/.harness-verify" "$backup/.harness-verify"
 fi
 
-# One skill tree. skills/ is canonical. .claude/skills and the four
-# .agents/skills entries are relative symlinks into it. Remove any previous
+# One skill tree. skills/ is canonical. .agents/skills/<name> links into it.
+# .claude/skills/<name> points through .agents/skills. Remove any previous
 # copies after the backup above so this install does not leave a second tree.
 if [[ -e "$TARGET/skills" || -L "$TARGET/skills" ]]; then
   rm -rf "$TARGET/skills"
@@ -114,12 +114,8 @@ fi
 if [[ -e "$TARGET/.claude/skills" || -L "$TARGET/.claude/skills" ]]; then
   rm -rf "$TARGET/.claude/skills"
 fi
-if [[ -d "$TARGET/.agents/skills" ]]; then
-  for name in project-memory engineering-evidence engineering-reporting engineering-change; do
-    if [[ -e "$TARGET/.agents/skills/$name" || -L "$TARGET/.agents/skills/$name" ]]; then
-      rm -rf "$TARGET/.agents/skills/$name"
-    fi
-  done
+if [[ -e "$TARGET/.agents/skills" || -L "$TARGET/.agents/skills" ]]; then
+  rm -rf "$TARGET/.agents/skills"
 fi
 
 mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok" "$TARGET/.harness"

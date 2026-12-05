@@ -107,6 +107,8 @@ That prints `max(1, min(N, ceil(exploration * N)))`. Give the attempts that many
 
 `factory/bin/swarm` reads that same count before it dispatches. Grok and Claude each take a task in its own git worktree. Opus manages, Sonnet implements, Haiku reviews. Plan approval and merge approval are separate human steps. The script does not merge.
 
+An independent **verifier** sees only `round-N/verifier-input/` (spec, diff, test output). It does not read `build.md`, transcripts, or the plan. `factory/bin/job` refuses the approver until `round-N/verifier.md` is `VERIFIER: PASS` for this HEAD. `VERIFIER_BY` must differ from the builder name when that name is on the job; the field is a label, not authentication.
+
 `.harness/packs.json` maps a domain to skills, checks, and feature-map entries. `factory/bin/pick-skill` prefers the active pack. Load only the one skill it prints.
 
 ## Writing the reply

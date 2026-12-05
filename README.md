@@ -16,7 +16,7 @@ An issue labeled `factory` enters the queue. A person approves the plan before a
 
 ## Quick start
 
-`skills/` is the only copy of the skill tree. `.claude/skills` and `.agents/skills` are symlinks into it. Install into a target the owner names. The script refuses a dirty worktree or a public GitHub repo, backs up an existing harness, creates the local branch `factory/baseline`, copies this tree, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push.
+`skills/` is the only copy of the skill tree. `.agents/skills/<name>` is the tool-neutral link into it. `.claude/skills/<name>` points through `.agents/skills`. Install into a target the owner names. The script refuses a dirty worktree or a public GitHub repo, backs up an existing harness, creates the local branch `factory/baseline`, copies this tree, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push.
 
 `/path/to/factory-harness/install.sh /absolute/path/to/repo`
 

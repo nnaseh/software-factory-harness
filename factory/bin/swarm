@@ -53,6 +53,11 @@ TELEMETRY_OFF = {
     "RTK_TELEMETRY_DISABLED": "1",
     "OLLAMA_NO_CLOUD": "1",
 }
+# Worker-only flags. child_env assigns these after stripping HARNESS_*.
+WORKER_ENV = {
+    "FACTORY_SWARM_CHILD": "1",
+    "GROK_RESPECT_GITIGNORE": "1",
+}
 
 
 def die(msg, code=1):
@@ -212,16 +217,33 @@ def argv_for(binary, cli, prompt, worktree, roles):
 
 def child_env(bin_dir):
     env = os.environ.copy()
+    for key in list(env):
+        if key.startswith("HARNESS_"):
+            env.pop(key, None)
     for key in (
         "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "CLAUDE_API_KEY",
-        "GH_TOKEN", "GITHUB_TOKEN", "HARNESS_ALLOW_PUSH",
+        "GH_TOKEN", "GITHUB_TOKEN",
         "GOOGLE_API_KEY", "GEMINI_API_KEY",
     ):
         env.pop(key, None)
     env.update(TELEMETRY_OFF)
+    env.update(WORKER_ENV)
     if bin_dir:
         env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
     return env
+
+
+def instruction_hash(worktree):
+    script = FACTORY / "check-instruction-files.sh"
+    if not script.is_file():
+        return ""
+    res = subprocess.run(
+        ["bash", str(script), "--hash", str(worktree)],
+        capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        die((res.stderr or res.stdout).strip() or "instruction hash failed")
+    return res.stdout.strip()
 
 
 def cmd_plan(args):
@@ -333,13 +355,20 @@ def cmd_run(args):
     bin_dir = Path(args.bin_dir).resolve() if args.bin_dir else None
     logs = Path(args.run) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    launched = []
+    failed = []
+    blocked_trees = set()
+    needs_review = []
+    wrap = Path(__file__).resolve().parent / "rtk-wrap"
     for task in tasks:
+        worktree = Path(task["worktree"])
+        if str(worktree) in blocked_trees:
+            task["state"] = "needs-human-review"
+            needs_review.append(task["id"])
+            continue
         cli = task["cli"]
         binary = (bin_dir / cli) if bin_dir else Path(cli)
         if bin_dir and not binary.is_file():
             die(f"{cli} is not in {bin_dir}")
-        worktree = Path(task["worktree"])
         if worktree.exists():
             die(f"worktree already exists: {worktree}")
         worktree.parent.mkdir(parents=True, exist_ok=True)
@@ -350,8 +379,9 @@ def cmd_run(args):
         (logs / f"{task['id']}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         log_path = logs / f"{task['id']}.log"
         log_file = open(log_path, "w", encoding="utf-8")
-        wrap = Path(__file__).resolve().parent / "rtk-wrap"
         launch = [str(wrap), *argv] if wrap.is_file() else argv
+        before = instruction_hash(worktree)
+        task["instruction_hash"] = before
         try:
             proc = subprocess.Popen(
                 launch,
@@ -364,14 +394,21 @@ def cmd_run(args):
         except OSError as exc:
             log_file.close()
             die(f"failed to start {cli}: {exc}")
-        launched.append((task, proc, log_file))
-    failed = []
-    for task, proc, log_file in launched:
         code = proc.wait()
         log_file.close()
         task["exit"] = code
-        if code != 0:
+        after = instruction_hash(worktree)
+        if after != before:
+            task["state"] = "needs-human-review"
+            needs_review.append(task["id"])
+            blocked_trees.add(str(worktree))
+        elif code != 0:
             failed.append(task["id"])
+    if needs_review:
+        state["state"] = "needs-human-review"
+        save_state(path, state)
+        die("instruction/hook files changed in a worktree; needs human review: "
+            + ", ".join(needs_review))
     if failed:
         state["state"] = "workers-failed"
         save_state(path, state)

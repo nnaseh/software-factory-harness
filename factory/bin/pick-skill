@@ -77,6 +77,7 @@ STEP_DEFAULTS = {
     "reviewer-ui": "principle-experience-first",
     "reviewer-ux": "principle-experience-first",
     "approver": "principle-prove-it-works",
+    "verifier": "principle-prove-it-works",
     "explorer": "principle-attack-the-premise",
     "implementer": "tdd",
     "reviewer": "blast-radius",

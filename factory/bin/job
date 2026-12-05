@@ -19,6 +19,8 @@ Usage:
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job ack-instructions <job> --by NAME
+                                 owner ack of instruction/hook file changes (not for workers)
 
 <job> is a job id (004-dark-mode) or an issue number (12).
 """
@@ -367,6 +369,40 @@ def check_reviews_done(job):
     require(not bad, f"first line isn't a verdict in review-{bad[0]}.md" if bad else "")
 
 
+def builder_name(job):
+    """Builder worker name when the job recorded one. Missing is a documented limit."""
+    agents = job.get("agents") or {}
+    if isinstance(agents, dict):
+        name = agents.get("builder")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    name = job.get("builder")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return None
+
+
+def check_verifier(job):
+    """Independent verifier must PASS this HEAD before the approver.
+
+    VERIFIER_BY must differ from the builder name when that name is on the job.
+    The field is a label, not authentication.
+    """
+    path = round_dir(job) / "verifier.md"
+    require(path.is_file(), "verifier.md is missing; the independent verifier must sign off before the approver")
+    fields = header(path)
+    require(fields.get("VERIFIER") == "PASS",
+            f"verifier.md starts with VERIFIER: {fields.get('VERIFIER') or first_line(path)!r}, not PASS")
+    head = git(job, "rev-parse", "HEAD").stdout.strip()
+    got = fields.get("COMMIT")
+    require(got == head, f"verifier COMMIT {got or '-'} does not match HEAD {head}")
+    by = fields.get("VERIFIER_BY")
+    require(by, "verifier.md needs VERIFIER_BY")
+    builder = builder_name(job)
+    require(not builder or by != builder,
+            "VERIFIER_BY matches the builder; a builder-written verifier.md does not count")
+
+
 def next_round(job):
     job["round"] += 1
     round_dir(job).mkdir(exist_ok=True)
@@ -458,7 +494,9 @@ def advance(job, stage):
             require(h.get("GATE") == "PASS", "the gate didn't pass")
             job["reviews"] = {r: "pending" for r in reviewers(job)}
         else:
-            require(h.get("GATE") == "FAIL", "the gate passed")
+            require(h.get("GATE") == "FAIL",
+                    "instruction files changed; the owner runs job ack-instructions then the gate again"
+                    if h.get("GATE") == "HOLD" else "the gate passed")
             last = job["round"] >= job["round_limit"]
             require(last == (stage == "needs-human"),
                     f"round {job['round']} of {job['round_limit']}: go to {'needs-human' if last else 'build'}")
@@ -473,6 +511,7 @@ def advance(job, stage):
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
         if stage == "approve":
             require(not changes, f"reviews want CHANGES: {', '.join(changes)}")
+            check_verifier(job)
         else:
             require(changes, "every review passed")
             last = job["round"] >= job["round_limit"]
@@ -488,6 +527,7 @@ def advance(job, stage):
         line = first_line(d / "decision.md")
         require(stage == "needs-human", "auto-merge is disabled; the only legal move is needs-human")
         require(line == "ESCALATE", f"decision.md starts with {line!r}, not ESCALATE")
+        check_verifier(job)
 
     elif old == "needs-human":
         feedback = sorted(d.glob("feedback-*.md"))
@@ -882,6 +922,40 @@ def cmd_agents(job, spec):
     save(job)
 
 
+def cmd_ack_instructions(job, by):
+    """Owner-only. Swarm workers see FACTORY_SWARM_CHILD=1 and HARNESS_* stripped."""
+    if os.environ.get("FACTORY_SWARM_CHILD"):
+        die("ack-instructions is for the owner; workers cannot ack")
+    if not by or not str(by).strip():
+        die("ack-instructions needs --by NAME")
+    commit = git(job, "rev-parse", "HEAD").stdout.strip()
+    payload = {"commit": commit, "acked_by": str(by).strip()}
+    (job_dir(job["id"]) / "instruction-ack.json").write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"{job['id']}: instruction changes acked by {by.strip()} at {commit}")
+
+
+def parse_ack_args(args):
+    by = None
+    pos = []
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item == "--by":
+            if index + 1 >= len(args):
+                die("missing value for --by")
+            by = args[index + 1]
+            index += 2
+        elif item.startswith("-"):
+            die(f"bad arguments: {item}")
+        else:
+            pos.append(item)
+            index += 1
+    if len(pos) != 1 or not by:
+        die("usage: job ack-instructions <job> --by NAME")
+    return pos[0], by
+
+
 def elapsed(job):
     start = datetime.fromisoformat(job["started"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(job["ended"].replace("Z", "+00:00")) if job["ended"] else datetime.now(timezone.utc)
@@ -926,6 +1000,9 @@ def main(argv):
             cmd_reject(resolve(args[0]), sys.stdin.read())
         elif cmd == "agents" and len(args) == 2:
             cmd_agents(sync(resolve(args[0])), args[1])
+        elif cmd == "ack-instructions":
+            job_id, by = parse_ack_args(args)
+            cmd_ack_instructions(resolve(job_id), by)
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)

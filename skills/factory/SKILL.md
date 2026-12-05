@@ -23,6 +23,7 @@ Each spawned agent loads only `skills/factory-mode` (this plug-in's base, plus
 | reviewer-code | review the diff; no extra playbook | reviewer-code |
 | reviewer-security | review the diff; no extra playbook | reviewer-security |
 | reviewer-ui, reviewer-ux | [visual-parity.md](../factory-mode/playbooks/visual-parity.md) | reviewer-ui or reviewer-ux |
+| verifier | spec, diff, and test output only; no extra playbook | verifier |
 | approver | [shipping.md](../factory-mode/playbooks/shipping.md) | approver |
 
 Harness overrides of `worker.md` for this plug-in: the builder's pull request
@@ -53,6 +54,7 @@ spec-writer (opus) → spec.md
 builder (opus)     → commits; the first push opens a draft PR "Closes #<n>"
 gate (script)      → checks.sh; FAIL → builder gets the log, no reviewers spawned
 reviewers (routed) → parallel, WAIT FOR ALL; CHANGES → builder → gate → reviewers
+verifier           → spec + diff + checks.log only; must PASS this HEAD before approver
 approver (opus)    → ESCALATE only: gate again, draft PR, label factory:needs-human
                      The approver never merges. The owner merges.
 ```
@@ -78,6 +80,7 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/bin/pick-skill                  factory-mode plus one specialist skill; prefers the active pack
 <repo>/factory/bin/slice-context               one issue's findings and feature-map slice
 <repo>/factory/bin/token-setup                 one AGENTS.md, pointers, ignores, CODE_MAP.md
+<repo>/factory/bin/verify-bundle               round-N/verifier-input: spec, diff, checks.log only
 <repo>/factory/bin/rtk-wrap                    optional output filter; no-op when rtk is absent
 <repo>/factory/metrics.sh                      commit counts; token counts only when a log reports them
 <repo>/scripts/map_repo.py                     writes CODE_MAP.md; --check fails when it is stale
@@ -90,6 +93,8 @@ through the scripts. `factory/jobs/` is gitignored runtime state.
 <repo>/factory/jobs/<job-id>/build.md
 <repo>/factory/jobs/<job-id>/round-<N>/checks.md        the gate's verdict for round N
 <repo>/factory/jobs/<job-id>/round-<N>/review-<r>.md    one per routed reviewer
+<repo>/factory/jobs/<job-id>/round-<N>/verifier-input/  spec.md, diff.patch, checks.log only
+<repo>/factory/jobs/<job-id>/round-<N>/verifier.md      VERIFIER: PASS or FAIL; before approver
 <repo>/factory/jobs/<job-id>/decision.md                ESCALATE; the owner merges
 <repo>/factory/jobs/<job-id>/feedback-<k>.md            the user's feedback on an escalated job
 <repo>/.worktrees/<job-id>/                    the job's worktree, on factory/<job-id>
@@ -181,8 +186,11 @@ the same map, prompt `<header> Review round <N>.` plus the port for `ux` and
 `factory/bin/job sync <id>` so the dashboard fills in. When every reviewer has
 finished:
 
-- all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
-  `<header> PR: #<pr>. Final round: <N>.`
+- all PASS: run `factory/bin/verify-bundle <id>`, spawn `verifier` with
+  `<header> Verify round <N>. Read only round-<N>/verifier-input/.`, then
+  `factory/bin/job advance <id> approve`, then spawn `approver` with
+  `<header> PR: #<pr>. Final round: <N>.` Advance refuses without
+  `VERIFIER: PASS` on this HEAD.
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it
   refuses because this was the last round), then resume the builder:
   `Round <N-1> reviews are in round-<N-1>/. Address every VERDICT: CHANGES, push, and update build.md for round <N>.`

@@ -88,6 +88,10 @@ grep -q 'Always check CODE_MAP.md first' "$proj/CODE_MAP.md" || fail "CODE_MAP m
 grep -q 'not verified locally' "$tmp/run1.err" || fail "gemini was not marked unverified"
 grep -q 'grok \[permission\] deny syntax not confirmed' "$tmp/run1.err" || fail "grok skip not reported"
 grep -q 'codex ignore mechanism not confirmed' "$tmp/run1.err" || fail "codex skip not reported"
+[[ -f "$proj/.agents/skills/README.md" ]] || fail "missing .agents/skills README"
+[[ -L "$proj/.claude/skills" ]] || fail ".claude/skills is not a link"
+[[ "$(python3 -c 'import os,sys; print(os.readlink(sys.argv[1]))' "$proj/.claude/skills")" == "../.agents/skills" ]] \
+  || fail ".claude/skills does not point at .agents/skills"
 pass "answers render one context file, pointers, ignores, and a map"
 
 python3 "$SETUP" --project "$proj" --answers "$tmp/answers.json" >"$tmp/run2.out" 2>"$tmp/run2.err"
@@ -118,13 +122,21 @@ grep -q 'Ship a poster' "$proj/AGENTS.md.bak" || fail "force clobbered the origi
 pass "backup once, refuse a second overwrite, allow --force"
 
 dry="$tmp/dry"
-mkdir -p "$dry"
+mkdir -p "$dry/docs"
+printf '# Nested docs\n' >"$dry/docs/AGENTS.md"
 python3 "$SETUP" --project "$dry" --answers "$tmp/answers.json" --dry-run >"$tmp/dry.out" 2>"$tmp/dry.err"
 [[ ! -e "$dry/AGENTS.md" ]] || fail "dry-run wrote AGENTS.md"
 [[ ! -e "$dry/CLAUDE.md" ]] || fail "dry-run wrote CLAUDE.md"
 [[ ! -e "$dry/.geminiignore" ]] || fail "dry-run wrote .geminiignore"
+[[ ! -e "$dry/docs/CLAUDE.md" ]] || fail "dry-run wrote nested CLAUDE.md"
 grep -q 'would write' "$tmp/dry.err" || fail "dry-run did not say what it would write"
-pass "dry-run writes nothing"
+grep -q 'nested AGENTS.md docs/AGENTS.md' "$tmp/dry.err" || fail "dry-run missed nested AGENTS.md"
+pass "dry-run writes nothing and lists nested AGENTS.md"
+
+python3 "$SETUP" --project "$dry" --check >"$tmp/check.out" 2>"$tmp/check.err"
+[[ ! -e "$dry/AGENTS.md" ]] || fail "--check wrote AGENTS.md"
+grep -q 'nested AGENTS.md docs/AGENTS.md' "$tmp/check.err" || fail "--check missed nested AGENTS.md"
+pass "--check lists nested AGENTS.md and writes nothing"
 
 wide="$tmp/wide"
 mkdir -p "$wide"
@@ -141,5 +153,16 @@ set -e
 grep -q 'max 50' <<<"$wide_out" || fail "overlong message: $wide_out"
 [[ ! -e "$wide/AGENTS.md" ]] || fail "overlong run wrote AGENTS.md"
 pass "AGENTS.md over 50 lines fails before writing"
+
+nested="$tmp/nested"
+mkdir -p "$nested/docs"
+printf '# Nested docs\nkeep me\n' >"$nested/docs/AGENTS.md"
+python3 "$SETUP" --project "$nested" --answers "$tmp/answers.json" >/dev/null 2>"$tmp/nested.err"
+grep -q 'keep me' "$nested/docs/AGENTS.md" || fail "nested AGENTS.md was changed"
+[[ "$(cat "$nested/docs/CLAUDE.md")" == "@AGENTS.md" ]] || fail "nested CLAUDE.md pointer missing"
+grep -q 'nested AGENTS.md docs/AGENTS.md' "$tmp/nested.err" || fail "did not list nested AGENTS.md"
+python3 "$SETUP" --project "$nested" --answers "$tmp/answers.json" >/dev/null 2>"$tmp/nested2.err"
+[[ "$(cat "$nested/docs/CLAUDE.md")" == "@AGENTS.md" ]] || fail "second run changed nested CLAUDE.md"
+pass "nested AGENTS.md stays put and gets a CLAUDE.md pointer only if absent"
 
 echo "ALL PASS"

@@ -16,7 +16,7 @@ An A2A Task has `id`, `contextId`, `status` (`state` plus an optional `message`)
 | status.message | task.json and [handoff.json](../../manager/templates/handoff.json) | The latest worker return is a handoff. `task.next_action` is the recovery line, not a chat transcript. |
 | history | task.json | `attempts[]` (`number`, `episode_id`, `started_at`, `ended_at`, `outcome`, `evidence`). [HANDOFF.md](../../manager/HANDOFF.md) says a platform switch does not transfer chat history. |
 | artifacts | task.json | `evidence` is an array of paths. Each path points at an evidence record. |
-| metadata.role | task.json | `role` (`explorer`, `implementer`, `reviewer`) |
+| metadata.role | task.json | `role` (`explorer`, `implementer`, `reviewer`, `verifier`) |
 | metadata.owner | task.json | `owner` |
 | parts that name files the worker may write | task.json | `owned_paths`. Empty means read-only. |
 | parts that name inputs | task.json | `inputs[]` with `path`, `revision`, and `sha256` |

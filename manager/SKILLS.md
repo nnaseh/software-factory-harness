@@ -2,7 +2,7 @@
 
 The canonical skill tree is [`skills/`](../skills/factory-mode/SKILL.md), led by [factory-mode](../skills/factory-mode/SKILL.md) and [worker.md](../skills/factory-mode/worker.md). Load that pair, then the one skill [`factory/bin/pick-skill`](../factory/bin/pick-skill) prints. Do not load the rest of the tree. Match work to one playbook. Rule order is architecture, then a deterministic check, then runtime verification and the feature map, then prose.
 
-There is one copy of each skill. `.claude/skills/<name>` and, for the four manager skills, `.agents/skills/<name>` are relative symlinks into `skills/`. Load the relevant `SKILL.md` before using it; names alone do not load procedures. Project instructions, deployed contracts, and existing records remain authoritative. Skills add procedures without introducing another manager.
+There is one copy of each skill. `.agents/skills/<name>` is the tool-neutral link to `skills/<name>`. `.claude/skills/<name>` points through that folder. Load the relevant `SKILL.md` before using it; names alone do not load procedures. Project instructions, deployed contracts, and existing records remain authoritative. Skills add procedures without introducing another manager.
 
 | Skill | Used by | Purpose |
 | --- | --- | --- |
@@ -21,14 +21,14 @@ FreeCAD, OpenFOAM, KiCad, Blender, and project-specific skills remain deferred.
 1. Resolve source and target paths. Inspect existing skill directories and links
    before writes, including inherited or user-scoped skills with matching names.
    Never write through a link into another project or a global directory.
-2. The source of the four manager skills is `skills/<name>/`. `.agents/skills/<name>`
+2. The source of every skill is `skills/<name>/`. `.agents/skills/<name>`
    is a symlink to that folder. Reuse the symlink when the target can keep a
    relative link to its own `skills/` tree. Review a target that already has a
    real directory at that name; preserve local additions and merge only compatible
    changes within the request. Record any deferred conflict and the exact skill
    path actually selected.
 3. Codex discovers project skills in `.agents/skills`. Claude Code uses
-   `.claude/skills`. Both are symlinks into `skills/` in this harness. Reuse that
+   `.claude/skills`, which points through `.agents/skills`. Reuse that
    bridge. If links are unavailable, copy the `skills/<name>/` folder once and
    verify its hash. Preserve unrelated entries. Record any real duplicate so a
    later update keeps the copies consistent. Verify actual discovery in the client.

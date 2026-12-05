@@ -1,5 +1,8 @@
 Always check CODE_MAP.md first to locate files and symbols before searching or reading full files.
 
+## Nested instruction files
+- (none)
+
 ## AGENTS.md
 - # factory-harness
 - ## Goal and scope
@@ -28,6 +31,14 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## factory/GUARDRAILS.md
 - # Guardrails
 - ## Telemetry
+- ## Ignore rules for Grok and Codex
+- ## Untrusted instruction files and hooks
+
+## factory/check-instruction-files.sh
+- die()
+- is_surface()
+- hash_tree()
+- list_diff()
 
 ## factory/check-patterns.sh
 - matches_glob()
@@ -86,6 +97,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def doc_prefix(line)
 - def parse_lines(text, lang)
 - def match_symbol(raw, lang)
+- def first_heading(text)
+- def nested_agents(root, patterns)
 - def render_file(rel, symbols)
 - def parse_file(root, rel)
 - def render(root, patterns)
@@ -205,6 +218,11 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## manager/roles/reviewer.md
 - # Reviewer
 
+## manager/roles/verifier.md
+- # Verifier
+- ## Inputs
+- ## Output
+
 ## manager/templates/codex-telemetry.md
 - # Codex telemetry overrides
 
@@ -241,6 +259,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def doc_prefix(line)
 - def parse_lines(text, lang)
 - def match_symbol(raw, lang)
+- def first_heading(text)
+- def nested_agents(root, patterns)
 - def render_file(rel, symbols)
 - def parse_file(root, rel)
 - def render(root, patterns)
@@ -251,6 +271,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def type_ok(value, expected)
 - def validate(instance, schema, path='$')
 - def walk_strings(value, path, hits)
+
+## tests/test_agents_skills.sh
+- fail()
+- pass()
 
 ## tests/test_checks.sh
 - fail()
@@ -283,6 +307,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fail()
 - pass()
 
+## tests/test_instruction_files.sh
+- fail()
+- pass()
+
 ## tests/test_map_repo.py
 - doc: CODE_MAP.md covers every mapped language, ignores, determinism, and --check.
 - def write(path, text)
@@ -295,6 +323,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def test_languages_ignores_and_rule(self)
 - def test_determinism_and_check(self)
 - def test_builtin_ignore_without_file(self)
+- def test_nested_agents_section(self)
 
 ## tests/test_metrics.sh
 - fail()
@@ -363,6 +392,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_token_setup.sh
 - fail()
 - pass()
+
+## tests/test_verifier.sh
+- fail()
+- pass()
+- job()
+- bundle()
 
 ## tools/test_verify_manager.py
 - doc: Focused contract and package regressions; no provider calls, and writes only under temporary folders.

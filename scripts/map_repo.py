@@ -369,6 +369,30 @@ def match_symbol(raw, lang):
     return []
 
 
+def first_heading(text):
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            return one_line(stripped.lstrip("#").strip())
+        return one_line(stripped)
+    return "-"
+
+
+def nested_agents(root, patterns):
+    rows = []
+    for rel in iter_files(root, patterns):
+        if Path(rel).name != "AGENTS.md" or rel == "AGENTS.md":
+            continue
+        try:
+            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        rows.append(f"- {rel} — {first_heading(text)}")
+    return rows
+
+
 def render_file(rel, symbols):
     lines = [f"## {rel}"]
     for kind, sig, doc in symbols:
@@ -396,6 +420,9 @@ def parse_file(root, rel):
 
 def render(root, patterns):
     chunks = [RULE, ""]
+    chunks.append("## Nested instruction files")
+    chunks.extend(nested_agents(root, patterns) or ["- (none)"])
+    chunks.append("")
     for rel in iter_files(root, patterns):
         symbols = parse_file(root, rel)
         chunks.extend(render_file(rel, symbols))

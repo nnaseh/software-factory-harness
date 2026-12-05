@@ -10,6 +10,7 @@ With no --answers and no terminal, prints the questions and writes nothing.
 
 import argparse
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -28,6 +29,13 @@ CLAUDE_POINTER = "@AGENTS.md\n"
 GEMINI_POINTER = "Read AGENTS.md; it is the only context file.\n"
 HARNESS = Path(__file__).resolve().parents[2]
 TEMPLATES = HARNESS / "factory" / "templates"
+SKIP_WALK = {".git", "node_modules", ".venv", "venv", "__pycache__", ".tox"}
+AGENTS_SKILLS_README = (
+    "# Project skills\n\n"
+    "Tool-neutral skill links live here. Point each name at `skills/<name>` "
+    "when this project has a skills tree. Tool dirs such as `.claude/skills` "
+    "link through this folder and are created only when missing.\n"
+)
 
 STACK_MARKS = (
     ("package.json", "node"),
@@ -268,6 +276,59 @@ def copy_script(root, dry, force, notes):
     dest.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def nested_agents_md(root):
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [name for name in dirnames if name not in SKIP_WALK and not name.startswith(".")]
+        if "AGENTS.md" not in filenames:
+            continue
+        path = Path(dirpath) / "AGENTS.md"
+        if path.parent.resolve() == root.resolve():
+            continue
+        found.append(path)
+    return sorted(found)
+
+
+def list_nested_agents(root, notes):
+    for path in nested_agents_md(root):
+        notes.append(f"nested AGENTS.md {path.relative_to(root)}")
+
+
+def write_nested_pointers(root, dry, notes):
+    for path in nested_agents_md(root):
+        rel = path.relative_to(root)
+        notes.append(f"nested AGENTS.md {rel} (left untouched)")
+        claude = path.parent / "CLAUDE.md"
+        if claude.exists() or claude.is_symlink():
+            continue
+        if dry:
+            notes.append(f"would write {claude}")
+            continue
+        claude.write_text(CLAUDE_POINTER, encoding="utf-8")
+        notes.append(f"wrote {claude}")
+
+
+def ensure_skill_bridge(root, dry, notes):
+    agents = root / ".agents" / "skills"
+    readme = agents / "README.md"
+    if not agents.exists() and not agents.is_symlink():
+        if dry:
+            notes.append(f"would write {readme}")
+        else:
+            agents.mkdir(parents=True, exist_ok=True)
+            readme.write_text(AGENTS_SKILLS_README, encoding="utf-8")
+            notes.append(f"wrote {readme}")
+    claude = root / ".claude" / "skills"
+    if not claude.exists() and not claude.is_symlink():
+        target = "../.agents/skills"
+        if dry:
+            notes.append(f"would link {claude} -> {target}")
+        else:
+            claude.parent.mkdir(parents=True, exist_ok=True)
+            claude.symlink_to(target)
+            notes.append(f"linked {claude} -> {target}")
+
+
 def write_map(root, dry, force, notes):
     dest = root / "CODE_MAP.md"
     script = root / "scripts" / "map_repo.py"
@@ -306,11 +367,22 @@ def main(argv):
     parser.add_argument("--project", required=True, help="project directory")
     parser.add_argument("--answers", default="", help="JSON file with the five answers")
     parser.add_argument("--dry-run", action="store_true", help="print actions and write nothing")
+    parser.add_argument("--check", action="store_true", help="list nested AGENTS.md and write nothing")
     parser.add_argument("--force", action="store_true", help="overwrite even when a .bak already exists")
     args = parser.parse_args(argv)
     root = Path(args.project).expanduser().resolve()
     if not root.is_dir():
         die(f"missing project {root}")
+    if args.check:
+        args.dry_run = True
+        if not args.answers:
+            notes = []
+            list_nested_agents(root, notes)
+            if not notes:
+                print("token-setup: nested AGENTS.md (none)", file=sys.stderr)
+            for note in notes:
+                print(f"token-setup: {note}", file=sys.stderr)
+            return 0
     answers = read_answers(args.answers) if args.answers else ask()
     agents = render_agents(root, answers)
     count = len(agents.splitlines())
@@ -327,6 +399,8 @@ def main(argv):
     place(root / ".geminiignore", ignore, args.dry_run, args.force, notes)
     place(root / ".harness" / "ignore-paths.txt", ignore, args.dry_run, args.force, notes)
     merge_claude(root, rules, args.dry_run, args.force, notes)
+    ensure_skill_bridge(root, args.dry_run, notes)
+    write_nested_pointers(root, args.dry_run, notes)
     copy_script(root, args.dry_run, args.force, notes)
     write_map(root, args.dry_run, args.force, notes)
     # Confirmed mechanisms and the ones this machine cannot prove.

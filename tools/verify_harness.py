@@ -16,6 +16,7 @@ scripts = [
     ROOT / "guards/push-guard.sh",
     ROOT / "guards/pre-push",
     ROOT / "factory/checks.sh",
+    ROOT / "factory/check-instruction-files.sh",
     ROOT / "factory/check-patterns.sh",
     ROOT / "factory/check-proof.sh",
     ROOT / "factory/list-pattern-debt.sh",
@@ -59,13 +60,14 @@ assert (mode / "playbooks").is_dir()
 found = {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
 assert "factory-mode" in found and "factory" in found and "archify" in found and len(found) >= 64
 for name in sorted(found):
-    link = ROOT / ".claude" / "skills" / name
-    assert link.is_symlink(), f".claude/skills/{name} must be a symlink"
-    assert link.resolve() == (ROOT / "skills" / name).resolve(), name
-for name in ("project-memory", "engineering-evidence", "engineering-reporting", "engineering-change"):
-    link = ROOT / ".agents" / "skills" / name
-    assert link.is_symlink(), name
-    assert link.resolve() == (ROOT / "skills" / name).resolve(), name
+    agent_link = ROOT / ".agents" / "skills" / name
+    assert agent_link.is_symlink(), f".agents/skills/{name} must be a symlink"
+    assert str(agent_link.readlink()) == f"../../skills/{name}", name
+    assert agent_link.resolve() == (ROOT / "skills" / name).resolve(), name
+    claude_link = ROOT / ".claude" / "skills" / name
+    assert claude_link.is_symlink(), f".claude/skills/{name} must be a symlink"
+    assert str(claude_link.readlink()) == f"../../.agents/skills/{name}", name
+    assert claude_link.resolve() == (ROOT / "skills" / name).resolve(), name
 discovered = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
 canonical = ROOT / "skills" / "factory" / "SKILL.md"
 assert discovered.resolve() == canonical.resolve()
