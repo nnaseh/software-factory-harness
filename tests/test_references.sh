@@ -69,7 +69,10 @@ if len(terms) != 24 or len(prefixes) != 3 or any(not item for item in terms + pr
     print(f"expected 24 terms and 3 prefixes, got {len(terms)} and {len(prefixes)}", file=sys.stderr)
     raise SystemExit(1)
 
-files = subprocess.check_output(["git", "-C", str(root), "ls-files"], text=True).splitlines()
+# Mode 120000 entries are symlinks (text files on Windows): skip content, keep path check.
+staged = subprocess.check_output(["git", "-C", str(root), "ls-files", "-s"], text=True).splitlines()
+files = [line.split("\t", 1)[1] for line in staged]
+links = {line.split("\t", 1)[1] for line in staged if line.startswith("120000")}
 scheme = "https" + "://"
 host_re = re.compile(
     re.escape(scheme) + r"(?:[^/\s@]+@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)"
@@ -89,13 +92,14 @@ def placeholder(host, tail):
 
 hits = []
 for rel in files:
+    rel = rel.replace("\\", "/")
     low_rel = rel.lower()
     for prefix in prefixes:
         low_prefix = prefix.lower()
         if low_rel == low_prefix or low_rel.startswith(low_prefix + "/"):
             hits.append(f"path: {rel}")
     path = root / rel
-    if not path.is_file():
+    if rel in links or not path.is_file():
         continue
     data = path.read_bytes()
     if b"\0" in data:

@@ -11,6 +11,7 @@ With no --answers and no terminal, prints the questions and writes nothing.
 import argparse
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -53,6 +54,11 @@ STACK_MARKS = (
 def die(msg, code=2):
     print(f"token-setup: {msg}", file=sys.stderr)
     sys.exit(code)
+
+
+def write_lf(path, text):
+    # write_text(newline=...) needs Python 3.10; bytes skip newline translation on Windows
+    path.write_bytes(text.encode("utf-8"))
 
 
 def one_line(text):
@@ -223,16 +229,16 @@ def place(path, content, dry, force, notes):
             notes.append(f"would write {path}")
             return
         if not bak.exists():
-            bak.write_text(old, encoding="utf-8")
+            write_lf(bak, old)
             notes.append(f"backed up {path.name} to {bak.name}")
-        path.write_text(content, encoding="utf-8")
+        write_lf(path, content)
         notes.append(f"wrote {path}")
         return
     if dry:
         notes.append(f"would write {path}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+    write_lf(path, content)
     notes.append(f"wrote {path}")
 
 
@@ -304,7 +310,7 @@ def write_nested_pointers(root, dry, notes):
         if dry:
             notes.append(f"would write {claude}")
             continue
-        claude.write_text(CLAUDE_POINTER, encoding="utf-8")
+        write_lf(claude, CLAUDE_POINTER)
         notes.append(f"wrote {claude}")
 
 
@@ -316,7 +322,7 @@ def ensure_skill_bridge(root, dry, notes):
             notes.append(f"would write {readme}")
         else:
             agents.mkdir(parents=True, exist_ok=True)
-            readme.write_text(AGENTS_SKILLS_README, encoding="utf-8")
+            write_lf(readme, AGENTS_SKILLS_README)
             notes.append(f"wrote {readme}")
     claude = root / ".claude" / "skills"
     if not claude.exists() and not claude.is_symlink():
@@ -325,8 +331,14 @@ def ensure_skill_bridge(root, dry, notes):
             notes.append(f"would link {claude} -> {target}")
         else:
             claude.parent.mkdir(parents=True, exist_ok=True)
-            claude.symlink_to(target)
-            notes.append(f"linked {claude} -> {target}")
+            try:
+                claude.symlink_to(target)
+                notes.append(f"linked {claude} -> {target}")
+            except OSError:  # Windows without symlink privilege
+                if os.name != "nt":
+                    raise
+                shutil.copytree(agents, claude)
+                notes.append(f"copied {agents} to {claude} (symlinks unavailable)")
 
 
 def write_map(root, dry, force, notes):
@@ -348,7 +360,7 @@ def write_map(root, dry, force, notes):
             return
         bak = dest.parent / (dest.name + ".bak")
         if not bak.exists():
-            bak.write_text(dest.read_text(encoding="utf-8"), encoding="utf-8")
+            write_lf(bak, dest.read_text(encoding="utf-8"))
             notes.append(f"backed up {dest.name} to {bak.name}")
         elif not force:
             die(f"refusing to overwrite {dest}; {bak.name} already exists (pass --force)")

@@ -29,20 +29,36 @@ is_surface() {
   return 1
 }
 
+# Hex sha256 of a file (or stdin when no arg), on macOS, Linux and Git Bash.
+sha256_of() {
+  local out
+  if command -v shasum >/dev/null 2>&1; then out=$(shasum -a 256 "$@") || return 1
+  elif command -v sha256sum >/dev/null 2>&1; then out=$(sha256sum "$@") || return 1
+  else
+    local py=python3
+    command -v python3 >/dev/null 2>&1 || py=python
+    out=$("$py" -c 'import hashlib,sys
+d=open(sys.argv[1],"rb") if len(sys.argv)>1 else sys.stdin.buffer
+print(hashlib.sha256(d.read()).hexdigest())' "$@") || return 1
+  fi
+  out=${out//$'\r'/}
+  printf '%s\n' "${out%% *}"
+}
+
 hash_tree() {
   local root="$1"
   [[ -d "$root" ]] || die "missing tree $root"
-  local digest
+  local digest h
   digest=$(
     cd "$root"
     find . -name .git -prune -o -type f -print | sed 's|^\./||' | sort | while IFS= read -r rel; do
       if is_surface "$rel"; then
-        printf '%s ' "$rel"
-        shasum -a 256 "$rel"
+        h=$(sha256_of "$rel") || exit 1  # errexit is off in here; fail closed by hand
+        printf '%s %s  %s\n' "$rel" "$h" "$rel"
       fi
     done
-  )
-  printf '%s\n' "$digest" | shasum -a 256 | awk '{print $1}'
+  ) || die "could not hash a file under $root"
+  printf '%s\n' "$digest" | sha256_of
 }
 
 list_diff() {

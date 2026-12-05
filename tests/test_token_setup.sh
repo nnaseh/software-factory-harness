@@ -89,9 +89,15 @@ grep -q 'not verified locally' "$tmp/run1.err" || fail "gemini was not marked un
 grep -q 'grok \[permission\] deny syntax not confirmed' "$tmp/run1.err" || fail "grok skip not reported"
 grep -q 'codex ignore mechanism not confirmed' "$tmp/run1.err" || fail "codex skip not reported"
 [[ -f "$proj/.agents/skills/README.md" ]] || fail "missing .agents/skills README"
-[[ -L "$proj/.claude/skills" ]] || fail ".claude/skills is not a link"
-[[ "$(python3 -c 'import os,sys; print(os.readlink(sys.argv[1]))' "$proj/.claude/skills")" == "../.agents/skills" ]] \
-  || fail ".claude/skills does not point at .agents/skills"
+if [[ -L "$proj/.claude/skills" ]]; then
+  link=$(python3 -c 'import os,sys; print(os.readlink(sys.argv[1]))' "$proj/.claude/skills")
+  link=${link//$'\r'/}
+  [[ "${link//\\//}" == "../.agents/skills" ]] || fail ".claude/skills does not point at .agents/skills"
+else
+  # No symlink privilege (Windows): token-setup copies the folder instead.
+  case "$(uname -s)" in MSYS*|MINGW*|CYGWIN*) ;; *) fail ".claude/skills is not a link" ;; esac
+  [[ -f "$proj/.claude/skills/README.md" ]] || fail ".claude/skills is neither a link nor a copy"
+fi
 pass "answers render one context file, pointers, ignores, and a map"
 
 python3 "$SETUP" --project "$proj" --answers "$tmp/answers.json" >"$tmp/run2.out" 2>"$tmp/run2.err"

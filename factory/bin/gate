@@ -45,7 +45,7 @@ def die(msg):
 def logged(argv, cwd):
     """Shell output agents read. rtk-wrap is a no-op when rtk is absent."""
     wrap = Path(__file__).resolve().parent / "rtk-wrap"
-    cmd = [str(wrap), *argv] if wrap.is_file() else list(argv)
+    cmd = ["sh", str(wrap), *argv] if wrap.is_file() else list(argv)
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
 
 

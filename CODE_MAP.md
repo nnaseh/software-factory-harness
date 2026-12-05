@@ -34,9 +34,16 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## Ignore rules for Grok and Codex
 - ## Untrusted instruction files and hooks
 
+## factory/bin/portable.py
+- doc: Small cross-platform helpers for the factory scripts.
+- def lock_exclusive(f)
+  doc: Block until this process holds an exclusive lock on open file `f`.
+
 ## factory/check-instruction-files.sh
 - die()
 - is_surface()
+- sha256_of()
+  doc: Hex sha256 of a file (or stdin when no arg), on macOS, Linux and Git Bash.
 - hash_tree()
 - list_diff()
 
@@ -111,6 +118,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - block()
 
 ## install.sh
+- link_or_copy()
 
 ## interop/a2a/MAPPING.md
 - # A2A records to manager records
@@ -337,6 +345,11 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - git_id()
 - write_bad()
 
+## tests/test_portable.sh
+- fail()
+- pass()
+- bare()
+
 ## tests/test_promote.sh
 - fail()
 - pass()
@@ -355,7 +368,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_skills.py
 - doc: Every bundled skill has frontmatter, and skill links resolve.
 - def frontmatter(text)
-- def same_tree(link, canonical)
+- def link_ok(link, target, canon)
 
 ## tests/test_stop_verify.sh
 - fail()
@@ -377,6 +390,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fail()
 - pass()
 - fp()
+- hyp()
 - make_gate()
   doc: Replication gate. A clean checkout must not see an untracked dirty marker.
 
@@ -455,6 +469,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## tools/verify_harness.py
 - doc: Check this harness template: hook syntax, in-repo redaction, and the shared gate.
+- def link_ok(link, target, canon)
 
 ## tools/verify_manager.py
 - doc: Validate the portable manager package or one populated record, list record citations of paths, or render a feature map (Python 3.11+).
