@@ -40,3 +40,15 @@ The shipped project templates are `.claude/settings.json` (Claude Code `env` blo
 | Serena | Not used. | Not set. | Not used in this repo. |
 
 `install.sh` has no settings handling. It does not open `.claude/settings.json` or `.grok/config.toml`, and it does not merge telemetry keys into an existing file. It copies the harness `.claude` and `.grok` trees into the target after a backup, which replaces same-named files. This repo has no install.sh test harness, so this pass does not add one.
+
+## Untrusted instruction files and hooks
+
+A factory job must not silently change the instructions the next worker will obey.
+
+`factory/check-instruction-files.sh` lists added, changed, or deleted instruction surfaces against the same base as the gate (`origin/<base_branch>...HEAD`): `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` at any directory depth; `.claude/settings.json`; `.claude/hooks/**`; `.claude/agents/**`; `.grok/**`; `.codex/**`; `.agents/**`; `.github/workflows/**`; and hook files under `guards/`. An unrelated file is not listed.
+
+When that list is non-empty, `factory/bin/gate` writes `GATE: HOLD` (exit 1) and a distinct line `Instruction files changed: ... needs human review`. HOLD never auto-passes. The owner clears it by running `factory/bin/job ack-instructions <id> --by <name>`, which writes `factory/jobs/<id>/instruction-ack.json` with this HEAD and `acked_by`. Then re-run the gate. A stale ack (wrong commit) does not clear a later HOLD.
+
+`job ack-instructions` is for the owner. Swarm workers get `FACTORY_SWARM_CHILD=1` and have every `HARNESS_*` variable stripped, so they cannot point `HARNESS_FACTORY_ROOT` at the parent jobs dir through the inherited environment. A worker that unsets the marker and invokes the parent `job` binary can still write the file; that is a documented limit, not authentication.
+
+`factory/bin/swarm` hashes those same files in each worker worktree at launch and compares after the worker exits. A change marks that task `needs-human-review` and no further task starts in that worktree. Swarm does not enable new or changed hooks. The shipped `.claude/hooks` stay as they are; new hook files do not run until the owner reviews and acks them.

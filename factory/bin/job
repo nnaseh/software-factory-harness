@@ -19,6 +19,8 @@ Usage:
   job agents <job> <json>        record the routed agent set (called by factory/bin/route)
   job sync <job>                 refresh reviews, gate and cost from the job's files
   job summary [<job>...]         table of jobs: issue, stage, PR, cost, time
+  job ack-instructions <job> --by NAME
+                                 owner ack of instruction/hook file changes (not for workers)
 
 <job> is a job id (004-dark-mode) or an issue number (12).
 """
@@ -492,7 +494,9 @@ def advance(job, stage):
             require(h.get("GATE") == "PASS", "the gate didn't pass")
             job["reviews"] = {r: "pending" for r in reviewers(job)}
         else:
-            require(h.get("GATE") == "FAIL", "the gate passed")
+            require(h.get("GATE") == "FAIL",
+                    "instruction files changed; the owner runs job ack-instructions then the gate again"
+                    if h.get("GATE") == "HOLD" else "the gate passed")
             last = job["round"] >= job["round_limit"]
             require(last == (stage == "needs-human"),
                     f"round {job['round']} of {job['round_limit']}: go to {'needs-human' if last else 'build'}")
@@ -918,6 +922,40 @@ def cmd_agents(job, spec):
     save(job)
 
 
+def cmd_ack_instructions(job, by):
+    """Owner-only. Swarm workers see FACTORY_SWARM_CHILD=1 and HARNESS_* stripped."""
+    if os.environ.get("FACTORY_SWARM_CHILD"):
+        die("ack-instructions is for the owner; workers cannot ack")
+    if not by or not str(by).strip():
+        die("ack-instructions needs --by NAME")
+    commit = git(job, "rev-parse", "HEAD").stdout.strip()
+    payload = {"commit": commit, "acked_by": str(by).strip()}
+    (job_dir(job["id"]) / "instruction-ack.json").write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"{job['id']}: instruction changes acked by {by.strip()} at {commit}")
+
+
+def parse_ack_args(args):
+    by = None
+    pos = []
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item == "--by":
+            if index + 1 >= len(args):
+                die("missing value for --by")
+            by = args[index + 1]
+            index += 2
+        elif item.startswith("-"):
+            die(f"bad arguments: {item}")
+        else:
+            pos.append(item)
+            index += 1
+    if len(pos) != 1 or not by:
+        die("usage: job ack-instructions <job> --by NAME")
+    return pos[0], by
+
+
 def elapsed(job):
     start = datetime.fromisoformat(job["started"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(job["ended"].replace("Z", "+00:00")) if job["ended"] else datetime.now(timezone.utc)
@@ -962,6 +1000,9 @@ def main(argv):
             cmd_reject(resolve(args[0]), sys.stdin.read())
         elif cmd == "agents" and len(args) == 2:
             cmd_agents(sync(resolve(args[0])), args[1])
+        elif cmd == "ack-instructions":
+            job_id, by = parse_ack_args(args)
+            cmd_ack_instructions(resolve(job_id), by)
         elif cmd == "sync" and len(args) == 1:
             job = sync(resolve(args[0]))
             save(job)

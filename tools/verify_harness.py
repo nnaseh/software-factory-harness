@@ -16,6 +16,7 @@ scripts = [
     ROOT / "guards/push-guard.sh",
     ROOT / "guards/pre-push",
     ROOT / "factory/checks.sh",
+    ROOT / "factory/check-instruction-files.sh",
     ROOT / "factory/check-patterns.sh",
     ROOT / "factory/check-proof.sh",
     ROOT / "factory/list-pattern-debt.sh",
