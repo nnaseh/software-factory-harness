@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Write a lean, tool-neutral context file and the ignore files around it.
+
+Usage:
+  token-setup --project DIR [--answers answers.json] [--dry-run] [--force]
+
+With no --answers and a terminal, asks five questions, one at a time.
+With no --answers and no terminal, prints the questions and writes nothing.
+"""
+
+import argparse
+import json
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+QUESTIONS = (
+    ("goal", "What is the goal?"),
+    ("audience", "Who is it for, and what platform or medium?"),
+    ("constraints", "What constraints apply?"),
+    ("dependencies", "What does it depend on outside this project?"),
+    ("milestone", "What is the first milestone?"),
+)
+
+MAX_LINES = 50
+CLAUDE_POINTER = "@AGENTS.md\n"
+GEMINI_POINTER = "Read AGENTS.md; it is the only context file.\n"
+HARNESS = Path(__file__).resolve().parents[2]
+TEMPLATES = HARNESS / "factory" / "templates"
+
+STACK_MARKS = (
+    ("package.json", "node"),
+    ("pyproject.toml", "python"),
+    ("requirements.txt", "python"),
+    ("setup.py", "python"),
+    ("Cargo.toml", "rust"),
+    ("go.mod", "go"),
+    ("Package.swift", "swift"),
+    ("composer.json", "php"),
+    ("Gemfile", "ruby"),
+)
+
+
+def die(msg, code=2):
+    print(f"token-setup: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def one_line(text):
+    return " ".join((text or "").replace("\r", " ").split()) or "-"
+
+
+def read_answers(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        die(f"cannot read answers: {exc}")
+    if not isinstance(data, dict):
+        die("answers file must be a JSON object")
+    missing = [key for key, _ in QUESTIONS if key not in data]
+    if missing:
+        die("answers file missing " + ", ".join(missing))
+    return {key: one_line(str(data[key])) for key, _ in QUESTIONS}
+
+
+def ask():
+    if not sys.stdin.isatty():
+        for _, question in QUESTIONS:
+            print(question)
+        sys.exit(2)
+    answers = {}
+    for key, question in QUESTIONS:
+        print(question)
+        try:
+            answers[key] = one_line(input("> "))
+        except EOFError:
+            die("no answer")
+    return answers
+
+
+def folder_desc(path):
+    for name in ("README.md", "README", "readme.md"):
+        readme = path / name
+        if readme.is_file():
+            return first_heading(readme) or "-"
+    for md in sorted(path.glob("*.md")):
+        found = first_heading(md)
+        if found:
+            return found
+    return "-"
+
+
+def first_heading(path):
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            return one_line(stripped.lstrip("#").strip())
+        return one_line(stripped)
+    return ""
+
+
+def detect_stack(root):
+    found = []
+    for name, label in STACK_MARKS:
+        if (root / name).is_file() and label not in found:
+            found.append(label)
+    if any(root.glob("*.csproj")) and "csharp" not in found:
+        found.append("csharp")
+    return ", ".join(found) if found else "not detected"
+
+
+def detect_folders(root):
+    # scripts/ is created by this command, so count it before it exists.
+    names = []
+    for path in sorted(root.iterdir()):
+        if path.is_dir() and not path.name.startswith(".") and path.name != ".git":
+            names.append(path.name)
+    if "scripts" not in names:
+        names.append("scripts")
+        names.sort()
+    rows = []
+    for name in names:
+        path = root / name
+        desc = folder_desc(path) if path.is_dir() else "-"
+        rows.append(f"- {name} — {desc}")
+    return rows or ["- (none)"]
+
+
+def detect_entries(root):
+    rows = []
+    for name in ("README.md", "README", "install.sh", "Makefile", "main.py", "main.ts", "index.js"):
+        if (root / name).exists():
+            rows.append(f"- {name}")
+    for rel in ("scripts/map_repo.py", "factory/checks.sh", "factory/bin/token-setup"):
+        line = f"- {rel}"
+        if line in rows:
+            continue
+        if rel == "scripts/map_repo.py" or (root / rel).exists():
+            rows.append(line)
+    return rows[:8] or ["- none detected"]
+
+
+def detect_verify(root):
+    rows = []
+    if (root / "factory" / "checks.sh").is_file():
+        rows.append("- bash factory/checks.sh")
+    rows.append("- python3 scripts/map_repo.py --check")
+    return rows
+
+
+def render_agents(root, answers):
+    template = (TEMPLATES / "AGENTS.md.tmpl").read_text(encoding="utf-8")
+    values = {
+        "title": one_line(root.name),
+        "goal": answers["goal"],
+        "audience": answers["audience"],
+        "constraints": answers["constraints"],
+        "dependencies": answers["dependencies"],
+        "milestone": answers["milestone"],
+        "stack": detect_stack(root),
+        "verify": "\n".join(detect_verify(root)),
+        "folders": "\n".join(detect_folders(root)),
+        "entries": "\n".join(detect_entries(root)),
+    }
+    text = template
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", value)
+    if not text.endswith("\n"):
+        text += "\n"
+    return text
+
+
+def ignore_lines():
+    rows = []
+    for line in (TEMPLATES / "ignore-paths.txt").read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        rows.append(stripped)
+    return rows
+
+
+def read_rule(pattern):
+    if pattern.endswith("/"):
+        body = pattern + "**"
+    elif pattern.startswith("*"):
+        body = "**/" + pattern
+    elif "/" in pattern:
+        body = pattern
+    else:
+        body = "**/" + pattern
+    return f"Read({body})"
+
+
+def place(path, content, dry, force, notes):
+    path = Path(path)
+    if path.exists():
+        old = path.read_text(encoding="utf-8")
+        if old == content:
+            notes.append(f"unchanged {path}")
+            return
+        bak = path.parent / (path.name + ".bak")
+        if bak.exists() and not force:
+            die(f"refusing to overwrite {path}; {bak.name} already exists (pass --force)")
+        if dry:
+            if not bak.exists():
+                notes.append(f"would back up {path} to {bak.name}")
+            notes.append(f"would write {path}")
+            return
+        if not bak.exists():
+            bak.write_text(old, encoding="utf-8")
+            notes.append(f"backed up {path.name} to {bak.name}")
+        path.write_text(content, encoding="utf-8")
+        notes.append(f"wrote {path}")
+        return
+    if dry:
+        notes.append(f"would write {path}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    notes.append(f"wrote {path}")
+
+
+def merge_claude(root, rules, dry, force, notes):
+    path = root / ".claude" / "settings.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            die(f"invalid JSON in {path}: {exc}")
+        if not isinstance(data, dict):
+            die(f"{path} must be a JSON object")
+    else:
+        data = {}
+    permissions = data.get("permissions")
+    if permissions is None:
+        permissions = {}
+        data["permissions"] = permissions
+    if not isinstance(permissions, dict):
+        die(f"{path} permissions must be an object")
+    deny = permissions.get("deny")
+    if deny is None:
+        deny = []
+        permissions["deny"] = deny
+    if not isinstance(deny, list):
+        die(f"{path} permissions.deny must be a list")
+    for rule in rules:
+        if rule not in deny:
+            deny.append(rule)
+    content = json.dumps(data, indent=2) + "\n"
+    place(path, content, dry, force, notes)
+
+
+def copy_script(root, dry, force, notes):
+    src = TEMPLATES / "map_repo.py"
+    dest = root / "scripts" / "map_repo.py"
+    place(dest, src.read_text(encoding="utf-8"), dry, force, notes)
+    if dry or not dest.is_file():
+        return
+    mode = dest.stat().st_mode
+    dest.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def write_map(root, dry, force, notes):
+    dest = root / "CODE_MAP.md"
+    script = root / "scripts" / "map_repo.py"
+    if dry:
+        notes.append(f"would write {dest}")
+        return
+    if not script.is_file():
+        die(f"missing {script}")
+    if dest.exists():
+        check = subprocess.run(
+            [sys.executable, str(script), "--root", str(root), "--out", str(dest), "--check"],
+            capture_output=True,
+            text=True,
+        )
+        if check.returncode == 0:
+            notes.append(f"unchanged {dest}")
+            return
+        bak = dest.parent / (dest.name + ".bak")
+        if not bak.exists():
+            bak.write_text(dest.read_text(encoding="utf-8"), encoding="utf-8")
+            notes.append(f"backed up {dest.name} to {bak.name}")
+        elif not force:
+            die(f"refusing to overwrite {dest}; {bak.name} already exists (pass --force)")
+    result = subprocess.run(
+        [sys.executable, str(script), "--root", str(root), "--out", str(dest)],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        die(result.stderr.strip() or "map_repo failed", result.returncode or 1)
+    notes.append(f"wrote {dest}")
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="token-setup")
+    parser.add_argument("--project", required=True, help="project directory")
+    parser.add_argument("--answers", default="", help="JSON file with the five answers")
+    parser.add_argument("--dry-run", action="store_true", help="print actions and write nothing")
+    parser.add_argument("--force", action="store_true", help="overwrite even when a .bak already exists")
+    args = parser.parse_args(argv)
+    root = Path(args.project).expanduser().resolve()
+    if not root.is_dir():
+        die(f"missing project {root}")
+    answers = read_answers(args.answers) if args.answers else ask()
+    agents = render_agents(root, answers)
+    count = len(agents.splitlines())
+    if count > MAX_LINES:
+        die(f"AGENTS.md would be {count} lines (max {MAX_LINES})", 1)
+    notes = []
+    rules = [read_rule(line) for line in ignore_lines()]
+    place(root / "AGENTS.md", agents, args.dry_run, args.force, notes)
+    place(root / "CLAUDE.md", CLAUDE_POINTER, args.dry_run, args.force, notes)
+    place(root / "GEMINI.md", GEMINI_POINTER, args.dry_run, args.force, notes)
+    ignore = (TEMPLATES / "ignore-paths.txt").read_text(encoding="utf-8")
+    if not ignore.endswith("\n"):
+        ignore += "\n"
+    place(root / ".geminiignore", ignore, args.dry_run, args.force, notes)
+    place(root / ".harness" / "ignore-paths.txt", ignore, args.dry_run, args.force, notes)
+    merge_claude(root, rules, args.dry_run, args.force, notes)
+    copy_script(root, args.dry_run, args.force, notes)
+    write_map(root, args.dry_run, args.force, notes)
+    # Confirmed mechanisms and the ones this machine cannot prove.
+    print("token-setup: CLAUDE.md is @AGENTS.md (this repo already uses that import)", file=sys.stderr)
+    print("token-setup: GEMINI.md is a one-line pointer; @ import not verified locally", file=sys.stderr)
+    print("token-setup: wrote .geminiignore; not verified locally (gemini CLI is not installed)", file=sys.stderr)
+    print("token-setup: grok [permission] deny syntax not confirmed; skipped", file=sys.stderr)
+    print("token-setup: codex ignore mechanism not confirmed; skipped", file=sys.stderr)
+    for note in notes:
+        print(f"token-setup: {note}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
