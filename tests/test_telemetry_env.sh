@@ -13,10 +13,6 @@ pass() { printf 'PASS: %s\n' "$*"; }
 python3 - "$HARNESS" <<'PY'
 import json, sys
 from pathlib import Path
-try:
-    import tomllib
-except ModuleNotFoundError:
-    sys.exit("tomllib is required")
 
 root = Path(sys.argv[1])
 settings = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8"))
@@ -33,16 +29,21 @@ for key, want in claude.items():
     assert env.get(key) == want, (key, env.get(key))
 assert "hooks" in settings and "permissions" in settings
 
-grok = tomllib.loads((root / ".grok/config.toml").read_text(encoding="utf-8"))
-assert grok["features"]["telemetry"] is False
-assert grok["telemetry"]["trace_upload"] is False
-
 text = (root / "factory/GUARDRAILS.md").read_text(encoding="utf-8")
 start = text.find("## Telemetry")
 assert start != -1, "GUARDRAILS.md has no Telemetry section"
 section = text[start:]
 for name in ("Claude Code", "Grok CLI", "Codex", "agy", "RTK", "Ollama", "langextract", "Serena"):
     assert name in section, name
+assert "Env vars are what is effective" in section
+assert "~/.grok/config.toml" in section
+ignore = text.find("## Ignore rules for Grok and Codex")
+assert ignore != -1, "GUARDRAILS.md has no Ignore rules for Grok and Codex section"
+ignore_section = text[ignore:]
+assert "GROK_RESPECT_GITIGNORE=1" in ignore_section
+assert ".grokignore" in ignore_section
+assert "not written" in ignore_section
+assert "permission-profile deny" in ignore_section
 print("shipped opt-outs and the Telemetry section")
 PY
 pass "shipped settings and GUARDRAILS name the opt-outs"
@@ -138,6 +139,7 @@ expected = {
     "GROK_EXTERNAL_OTEL": "0",
     "RTK_TELEMETRY_DISABLED": "1",
     "OLLAMA_NO_CLOUD": "1",
+    "GROK_RESPECT_GITIGNORE": "1",
 }
 stripped = (
     "ANTHROPIC_API_KEY",

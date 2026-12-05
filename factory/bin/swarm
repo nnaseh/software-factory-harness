@@ -56,6 +56,7 @@ TELEMETRY_OFF = {
 # Worker-only flags. child_env assigns these after stripping HARNESS_*.
 WORKER_ENV = {
     "FACTORY_SWARM_CHILD": "1",
+    "GROK_RESPECT_GITIGNORE": "1",
 }
 
 
