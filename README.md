@@ -22,6 +22,8 @@ An issue labeled `factory` enters the queue. A person approves the plan before a
 
 Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) in this repo runs `tests/*.sh`, `tests/*.py`, and the verifier scripts under `tools/`. A checkout that has none of those project checks still exits 1 and prints the placeholder. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
 
+Use [skills/icm-architect](skills/icm-architect/SKILL.md) when you want to design a new ICM workspace or audit an existing folder's layout. It is a pinned vendored skill (MIT). Do not restructure this harness with it. To check that `AGENTS.md` and `CONTEXT.md` contracts in an ICM workspace resolve, run `bash factory/check-walk.sh /path/to/workspace`.
+
 ## Commands
 
 | Command | Does |

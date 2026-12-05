@@ -15,15 +15,11 @@
 - python3 scripts/map_repo.py --check
 
 ## Folder map
-- docs — -
+- docs, guards, scripts, tests, tools — -
 - factory — Guardrails
-- guards — -
 - manager — Manager record contracts (interop/a2a/README.md)
 - prompts — Reusable project kickoff prompt
-- scripts — -
-- skills — Credits
-- tests — -
-- tools — -
+- skills — Credits; icm-architect for ICM workspace design (see that skill)
 
 ## Entry points
 - README.md
@@ -33,6 +29,7 @@
 - factory/bin/token-setup
 - scripts/map_repo.py
 - skills/factory-mode/SKILL.md
+- skills/icm-architect/SKILL.md
 
 ## Context rules
 - Always check CODE_MAP.md first to locate files and symbols before searching or reading full files.
