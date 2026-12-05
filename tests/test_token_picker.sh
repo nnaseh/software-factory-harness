@@ -36,8 +36,8 @@ import re, sys
 from pathlib import Path
 root, text, selected, query = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4].lower()
 names = [p.name for p in (root / "skills").iterdir() if (p / "SKILL.md").is_file()]
-if len(names) != 19:
-    raise SystemExit(f"expected 19 skills, found {len(names)}")
+if len(names) != 21:
+    raise SystemExit(f"expected 21 skills, found {len(names)}")
 mentioned = [name for name in names if re.search(rf"(?<![A-Za-z0-9-]){re.escape(name)}(?![A-Za-z0-9-])", text)]
 allowed = {"factory-mode", selected}
 extra = [
@@ -61,6 +61,9 @@ expect_skill architect "module and API boundaries"
 expect_skill architect "draw an architecture diagram"
 expect_skill architect "document the approval workflow"
 expect_skill typescript-practices "edit src/Button.tsx"
+expect_skill rust-practices "fix the clippy warnings in the cargo crate"
+expect_skill design-review "ui design review of the settings screenshot against the brief"
+expect_skill experience-review --step reviewer-ui "design review of the change"
 expect_skill repeated-mistakes "repeated mistakes in this repo"
 expect_skill workspace-architect "design a workspace stage contract in CONTEXT.md"
 expect_skill boundary-review --step reviewer-security "review the change"
@@ -72,6 +75,12 @@ expect_skill attack-the-premise --step intake "review the change"
 expect_skill experience-review --step reviewer-ui "review the change"
 expect_skill prove-it-works --step approver "review the change"
 pass "pick-skill selects factory-mode plus one specialist"
+
+out=$(pick_text --pack rust "change in the rust crate")
+grep -q '^selected: rust-practices$' <<<"$out" && grep -q '^reason: .*active pack' <<<"$out" || fail "--pack rust: $out"
+out=$(pick_text --pack design "ui design review of the page")
+grep -q '^selected: design-review$' <<<"$out" && grep -q '^reason: .*active pack' <<<"$out" || fail "--pack design: $out"
+pass "--pack rust and --pack design resolve to their skills"
 
 generic=$(python3 "$PICK" --json "add a settings page")
 python3 - "$generic" <<'PY'

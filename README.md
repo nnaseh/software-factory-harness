@@ -26,9 +26,9 @@ An issue labeled `factory` enters the queue. A person approves the plan before a
 
 `skills/` is the only copy of the skill tree. `.agents/skills/<name>` is the tool-neutral link into it. `.claude/skills/<name>` points through `.agents/skills`. Install into a target the owner names. The script refuses a dirty worktree or a public GitHub repo, backs up an existing harness, creates the local branch `factory/baseline`, copies this tree, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push.
 
-`/path/to/factory-harness/install.sh /absolute/path/to/repo`
+`~/AI_Projects/factory-harness/install.sh /absolute/path/to/repo`
 
-Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) in this repo runs `tests/*.sh`, `tests/*.py`, and the verifier scripts under `tools/`. A checkout that has none of those project checks still exits 1 and prints the placeholder. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
+Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) runs the first of these that applies: project checks (`tests/*.sh`, `tests/*.py`, verifier scripts under `tools/`; with pyproject.toml, pytest.ini or setup.cfg, `tests/*.py` go through pytest), then `.harness/checks.d/*.sh` in sorted order, then auto-detect (Cargo.toml, package.json, pytest). When nothing applies it exits 1 and says how to add checks. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
 
 To design a staged workspace, use [skills/workspace-architect](skills/workspace-architect/SKILL.md). To check that `AGENTS.md` and `CONTEXT.md` links resolve, run `bash factory/check-walk.sh /path/to/workspace`.
 

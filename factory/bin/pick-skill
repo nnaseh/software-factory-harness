@@ -60,6 +60,12 @@ SIGNALS = (
     ("typescript-practices", 200, (
         r"\.tsx?\b", r"\btypescript\b",
     )),
+    ("rust-practices", 200, (
+        r"\brust\b", r"\bcargo\b", r"\bclippy\b", r"\bcrates?\b", r"\.rs\b",
+    )),
+    ("design-review", 200, (
+        r"design review", r"ui review", r"visual design", r"\bscreenshots?\b",
+    )),
     ("repeated-mistakes", 200, (
         r"repeated mistake", r"keeps repeating", r"same mistake",
     )),
