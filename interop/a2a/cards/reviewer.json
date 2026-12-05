@@ -1,0 +1,30 @@
+{
+  "name": "Reviewer",
+  "description": "Examines another worker's output and evidence without changing the product.",
+  "version": "1.0.0",
+  "url": "stdio:reviewer",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/roles/reviewer.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "review",
+      "name": "Review",
+      "description": "Report findings against the assignment and the recorded evidence.",
+      "tags": ["read-only", "reviewer"]
+    }
+  ],
+  "x-harness": {
+    "role": "reviewer",
+    "adapter": "manager/roles/reviewer.md",
+    "permissions": "read-only"
+  }
+}

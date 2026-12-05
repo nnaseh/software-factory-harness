@@ -18,7 +18,7 @@
 - docs — -
 - factory — Guardrails
 - guards — -
-- manager — Manager record contracts
+- manager — Manager record contracts (interop/a2a/README.md)
 - prompts — Reusable project kickoff prompt
 - scripts — -
 - skills — Credits

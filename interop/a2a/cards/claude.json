@@ -1,0 +1,30 @@
+{
+  "name": "claude",
+  "description": "Default swarm worker bound through the Claude Code adapter.",
+  "version": "1.0.0",
+  "url": "stdio:claude",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/adapters/claude-code.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "swarm-claude",
+      "name": "Swarm task",
+      "description": "Run one assigned task in its own worktree.",
+      "tags": ["worker", "claude"]
+    }
+  ],
+  "x-harness": {
+    "role": "worker",
+    "adapter": "manager/adapters/claude-code.md",
+    "permissions": "owned-writes"
+  }
+}

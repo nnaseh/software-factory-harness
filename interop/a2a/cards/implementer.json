@@ -1,0 +1,30 @@
+{
+  "name": "Implementer",
+  "description": "Changes only the assigned outputs and runs the scoped checks.",
+  "version": "1.0.0",
+  "url": "stdio:implementer",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/roles/implementer.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "implement",
+      "name": "Implement",
+      "description": "Edit owned paths and return a handoff with check results.",
+      "tags": ["implementer", "owned-writes"]
+    }
+  ],
+  "x-harness": {
+    "role": "implementer",
+    "adapter": "manager/roles/implementer.md",
+    "permissions": "owned-writes"
+  }
+}

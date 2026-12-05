@@ -1,0 +1,30 @@
+{
+  "name": "agy",
+  "description": "Optional third swarm worker. Plan mode only. Google account sign-in stays outside the harness. No API key.",
+  "version": "1.0.0",
+  "url": "stdio:agy",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/adapters/antigravity.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "agy-plan",
+      "name": "Plan-mode read",
+      "description": "Read-only explore, review, or research. Edit modes are not allowed.",
+      "tags": ["worker", "plan", "read-only"]
+    }
+  ],
+  "x-harness": {
+    "role": "worker",
+    "adapter": "manager/adapters/antigravity.md",
+    "permissions": "plan"
+  }
+}

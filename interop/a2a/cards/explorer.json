@@ -1,0 +1,30 @@
+{
+  "name": "Explorer",
+  "description": "Inspects the assigned scope and returns evidence. Does not change product files.",
+  "version": "1.0.0",
+  "url": "stdio:explorer",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/roles/explorer.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "explore",
+      "name": "Explore",
+      "description": "Read the assigned tree and return findings with file citations.",
+      "tags": ["read-only", "explorer"]
+    }
+  ],
+  "x-harness": {
+    "role": "explorer",
+    "adapter": "manager/roles/explorer.md",
+    "permissions": "read-only"
+  }
+}

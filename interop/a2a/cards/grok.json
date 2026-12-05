@@ -1,0 +1,30 @@
+{
+  "name": "grok",
+  "description": "Default swarm worker. The launcher passes one prompt and the worktree as --cwd.",
+  "version": "1.0.0",
+  "url": "stdio:grok",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:factory/bin/swarm"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "swarm-grok",
+      "name": "Swarm task",
+      "description": "Run one assigned task in its own worktree.",
+      "tags": ["worker", "grok"]
+    }
+  ],
+  "x-harness": {
+    "role": "worker",
+    "adapter": "factory/bin/swarm",
+    "permissions": "owned-writes"
+  }
+}
