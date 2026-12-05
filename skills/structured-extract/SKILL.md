@@ -37,12 +37,4 @@ The model name comes from `--model` or from `HARNESS_EXTRACT_MODEL`. `--backend`
 
 `--backend fake --response reply.json` skips the network and grounds the JSON in that file. Tests inject a `post` function into `ollama_items` the same way.
 
-`--backend langextract` stays local-Ollama-only. It imports `langextract` and calls `lx.extract` with a `ModelConfig` whose provider is `OllamaLanguageModel` and whose `model_url` is the localhost origin of `--transport`. A model name that selects a cloud provider is refused before that call. The harness does not install the package, and this path is not tested against a live server. When the import fails, the script tells the owner to run this outside the harness:
-
-```bash
-python3 -m pip install langextract
-```
-
 Live Ollama is not part of `factory/checks.sh`.
-
-No telemetry switch is documented for langextract. The guardrails table marks that UNVERIFIED/FLAG.

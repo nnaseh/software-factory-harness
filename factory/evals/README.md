@@ -6,4 +6,4 @@ Each file in `cases/` is one JSON object described by `schema.json`: `id`, `desc
 
 `bash factory/evals/run-evals.sh --count` prints `eval_cases`, `eval_pass`, and `eval_fail` and does not write a file. With no case files it prints zeros. `factory/metrics.sh` reads that mode. `factory/checks.sh` runs the runner after the project checks when `factory/evals/cases/*.json` exists, and a failing case fails the check.
 
-Each case is a command plus an expected result. The runner in this repo is original.
+The runner in this repo loads each case file, runs its command, and compares the exit code and stdout with `expect`.

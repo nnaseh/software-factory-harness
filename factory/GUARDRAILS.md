@@ -36,8 +36,6 @@ The shipped project template `.claude/settings.json` has a Claude Code `env` blo
 | agy | Owner turns Enable Telemetry off once in interactive `agy /config`. No settings file is written. `--disable_telemetry` is not used. | Google account, owner action. `factory/config.json` has no agy worker. | UNVERIFIED. agy stays off by default until the owner confirms the toggle. |
 | RTK | `RTK_TELEMETRY_DISABLED=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. RTK telemetry is opt-in and off by default. |
 | Ollama | `OLLAMA_NO_CLOUD=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. This disables cloud features only. Ollama has no documented telemetry switch. `OLLAMA_NO_CLOUD` does not disable update checks of the desktop app. |
-| langextract | None found. | Not set. | UNVERIFIED/FLAG. No documented telemetry switch or opt-out. |
-| Serena | Not used. | Not set. | Not used in this repo. |
 
 `install.sh` has no settings handling. It does not open `.claude/settings.json` or `.grok/config.toml`, and it does not merge telemetry keys into an existing file. It copies the harness `.claude` and `.grok` trees into the target after a backup, which replaces same-named files. This repo has no install.sh test harness, so this pass does not add one.
 
@@ -45,7 +43,7 @@ The shipped project template `.claude/settings.json` has a Claude Code `env` blo
 
 Grok CLI official docs do not read `.cursorignore` or `.cursorindexingignore`. The documented control is `[tools] respect_gitignore = true` in the user config (`~/.grok/config.toml`) or env `GROK_RESPECT_GITIGNORE=1`. A project `.grok/config.toml` only contributes `[mcp_servers]`, `[plugins]`, and `[permission]`. A `.grokignore` file appears in a third-party blog and is not documented, so this harness does not write one. Swarm sets `GROK_RESPECT_GITIGNORE=1` in `WORKER_ENV` for every worker.
 
-Codex `.codexignore` is described only by third-party blogs. The official mechanism is permission-profile deny rules (beta, developers.openai.com/codex/permissions). That is not confirmed enough to write a Codex ignore file.
+Codex `.codexignore` is described only by third-party blogs. The official mechanism is permission-profile deny rules (beta). That is not confirmed enough to write a Codex ignore file.
 
 Grok and Codex ignore files are not written because the syntax is not officially documented or not applicable. Documented alternatives: Grok gitignore via env/`~/.grok/config.toml`; Codex permission-profile deny rules. The owner can approve a later file if official docs land.
 

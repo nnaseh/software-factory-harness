@@ -137,24 +137,6 @@ try:
 except SystemExit as exc:
     check(exc.code == 1, f"refuse code: {exc.code}")
 
-have_langextract = importlib.util.find_spec("langextract") is not None
-
-if have_langextract:
-    check("langextract" in mod.LANGEXTRACT_INSTALL, "install hint missing")
-else:
-    missing = run_cli(tmp, ["--backend", "langextract", "--model", "fixture"])
-    check(missing.returncode != 0, "missing langextract was a success")
-    check("pip install langextract" in missing.stderr, f"owner hint: {missing.stderr}")
-    check("example.com" not in missing.stderr, "missing backend tried a public host")
-
-cloud = run_cli(tmp, ["--backend", "langextract", "--model", "gemini-2.5-flash", "--transport", "http://127.0.0.1:9/api/chat"])
-check(cloud.returncode != 0, "cloud langextract model was accepted")
-check("local Ollama only" in cloud.stderr, f"cloud refusal: {cloud.stderr}")
-check("pip install" not in cloud.stderr, "cloud model reached the import hint")
-far = run_cli(tmp, ["--backend", "langextract", "--model", "llama3.2", "--transport", "http://example.com/api/chat"])
-check(far.returncode != 0, "langextract accepted a public host")
-check("non-localhost" in far.stderr, f"langextract host refusal: {far.stderr}")
-
 if errors:
     raise SystemExit("FAIL:\n" + "\n".join(errors))
 print("PASS: grounded extract, local stub, non-localhost refusal")

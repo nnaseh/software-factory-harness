@@ -64,6 +64,3 @@ During the adapter's bounded qualification, ask the worker to identify the skill
 path and one applicable evidence rule alongside its observed file fact. Check the
 actual result; successful parsing or copying alone does not prove loading.
 
-Provider references checked 2026-10-31: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
-[Claude skills](https://code.claude.com/docs/en/skills), and
-[Claude skill preloading](https://code.claude.com/docs/en/sub-agents#preload-skills-into-subagents).

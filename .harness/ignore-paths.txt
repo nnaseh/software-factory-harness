@@ -54,5 +54,5 @@ Cargo.lock
 *.parquet
 *.sqlite
 *.db
-# Vendored skill tree. Mapping every heading would dominate CODE_MAP.md.
+# Skill tree. Mapping every heading would dominate CODE_MAP.md.
 skills/

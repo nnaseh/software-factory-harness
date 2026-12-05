@@ -25,7 +25,7 @@ Do not create another manager process, an agent team, an external orchestrator, 
 | Implementer | `claude-agents/em-implementer.md` | Change assigned outputs and run scoped verification. |
 | Reviewer | `claude-agents/em-reviewer.md` | Independently examine another worker's output and evidence. |
 
-Claude project agents use Markdown files with YAML frontmatter under `.claude/agents/`. These definitions use `model: inherit`, omit a tool allowlist, and deny `Agent` to keep delegation with the manager. Explorer and reviewer also deny the file-edit tools. MCP access can still include writes, so the role's read-only scope must also govern shell and connector use. These definitions do not create a separate security sandbox. [Official subagent documentation](https://code.claude.com/docs/en/sub-agents)
+Claude project agents use Markdown files with YAML frontmatter under `.claude/agents/`. These definitions use `model: inherit`, omit a tool allowlist, and deny `Agent` to keep delegation with the manager. Explorer and reviewer also deny the file-edit tools. MCP access can still include writes, so the role's read-only scope must also govern shell and connector use. These definitions do not create a separate security sandbox.
 
 ## Delegate and collect
 
@@ -55,6 +55,5 @@ Heredocs sent through the Bash tool can lose backslashes or fail to parse quotes
 
 Invoke an explorer on a harmless existing project file and check its observation. Qualify implementation access with the first small authorized task, then invoke a separate reviewer on that result. Record client/version when observable, discovered agent names, runtime IDs, tool checks, evidence paths, and limitations. Test each required MCP route from the worker that uses it. Mark untested routes `NOT_RUN`, and retain `PARTIAL`, `FAIL`, or `BLOCKED` outcomes honestly. Package syntax checks alone do not qualify a live client.
 
-Keep durable project state in the shared checkpoint and task records. Existing `CLAUDE.md` imports can point to shared instructions; avoid creating competing state in provider-specific memory. [Official memory documentation](https://code.claude.com/docs/en/memory)
+Keep durable project state in the shared checkpoint and task records. Existing `CLAUDE.md` imports can point to shared instructions; avoid creating competing state in provider-specific memory.
 
-Official references checked 2026-10-31: [Subagents](https://code.claude.com/docs/en/sub-agents), [Memory and imports](https://code.claude.com/docs/en/memory). Recheck relevant documentation when a client update changes behavior.

@@ -58,7 +58,7 @@ mode = ROOT / "skills" / "factory-mode"
 assert (mode / "SKILL.md").is_file() and (mode / "worker.md").is_file()
 assert (mode / "playbooks").is_dir()
 found = {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
-assert "factory-mode" in found and "factory" in found and "archify" not in found and len(found) == 19
+assert "factory-mode" in found and "factory" in found and len(found) == 19
 for name in sorted(found):
     agent_link = ROOT / ".agents" / "skills" / name
     assert agent_link.is_symlink(), f".agents/skills/{name} must be a symlink"

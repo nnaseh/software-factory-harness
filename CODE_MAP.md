@@ -26,7 +26,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## Guardrails
 - ## Job states
 - ## Skills
-- ## Credits
+- ## Licence notices
 
 ## factory/GUARDRAILS.md
 - # Guardrails
@@ -344,7 +344,6 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_references.sh
 - fail()
 - pass()
-- credit_only()
 
 ## tests/test_rtk_wrap.sh
 - fail()

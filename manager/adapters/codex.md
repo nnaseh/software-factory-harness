@@ -24,7 +24,7 @@ Do not edit user-wide configuration, enable elevated permissions, add external a
 | Implementer | `codex-agents/em-implementer.toml` | Change only assigned outputs and run scoped verification. |
 | Reviewer | `codex-agents/em-reviewer.toml` | Independently examine another worker's output and acceptance evidence. |
 
-The templates omit model and reasoning settings, leaving existing session/default selection in effect. They also omit sandbox, approval, provider, and MCP configuration. Current custom-agent documentation defines `name`, `description`, and `developer_instructions` as required fields, with project definitions in `.codex/agents/`. Parent permissions remain authoritative; an instruction to avoid edits is not an operating-system sandbox. [Official subagent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+The templates omit model and reasoning settings, leaving existing session/default selection in effect. They also omit sandbox, approval, provider, and MCP configuration. Current custom-agent documentation defines `name`, `description`, and `developer_instructions` as required fields, with project definitions in `.codex/agents/`. Parent permissions remain authoritative; an instruction to avoid edits is not an operating-system sandbox.
 
 ## Delegate and collect
 
@@ -54,4 +54,3 @@ Before claiming this adapter operational in a target environment, actually invok
 
 Use `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, or `NOT_RUN` according to observed evidence. Missing independent review blocks only acceptance that requires it. Package syntax checks do not qualify a live client.
 
-Official references checked 2026-10-31: [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md). Recheck relevant documentation when a client update changes behavior.

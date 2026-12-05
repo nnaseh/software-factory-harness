@@ -63,4 +63,3 @@ Status: UNVERIFIED. That toggle is an owner action. `factory/config.json` does n
 
 Before claiming this adapter operational in a target environment, the owner has to run `agy` in `--mode plan` against a harmless read and keep the log. This package does not do that. Record the result as `NOT_RUN` until that log exists. Package checks do not qualify a live client.
 
-Usage notes for the CLI are at [the install docs](https://antigravity.google/docs/install/). Nothing from that page is copied here. Recheck `agy --help` when the client changes.
