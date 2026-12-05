@@ -19,6 +19,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## How a job flows
 - ## Quick start
 - ## Commands
+- ## Token workflow
 - ## Guardrails
 - ## Job states
 - ## Skills
@@ -199,6 +200,11 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def render(root, patterns)
 - def main(argv)
 
+## tests/test_checks.sh
+- fail()
+- pass()
+- plant()
+
 ## tests/test_deny.sh
 - fail()
 - pass()
@@ -247,10 +253,19 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - pass()
 - credit_only()
 
+## tests/test_rtk_wrap.sh
+- fail()
+- pass()
+
 ## tests/test_skills.py
 - doc: Every bundled skill has frontmatter, and skill links resolve.
 - def frontmatter(text)
 - def same_tree(link, canonical)
+
+## tests/test_stop_verify.sh
+- fail()
+- pass()
+- run_hook()
 
 ## tests/test_swarm.sh
 - fail()
