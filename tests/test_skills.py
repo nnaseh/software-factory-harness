@@ -90,7 +90,7 @@ BASE = {
     "principle-separate-before-serializing-shared-state",
     "principle-sequence-verifiable-units", "principle-subtract-before-you-add",
     "principle-test-behavior-not-implementation", "principle-type-system-discipline",
-    "recall", "reflect", "sharpen", "show-me-your-work", "statechart", "swarm", "tdd",
+    "recall", "reflect", "sharpen", "show-me-your-work", "statechart", "structured-extract", "swarm", "tdd",
     "teach", "technical-writing", "typescript-best-practices", "unslop", "why",
 }
 HARNESS_SKILLS = {
