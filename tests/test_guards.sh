@@ -111,13 +111,20 @@ grep -q 'GATE: PASS' <<<"$gate_out" || fail "gate did not pass: $gate_out"
 grep -q 'GATE: PASS' "$gate/factory/jobs/001-placeholder/round-1/checks.md" || fail "checks.md missing PASS"
 pass "5 gate ran placeholder checks.sh ($gate_out)"
 
-# The unfilled template checks fail closed.
+# An install with no project tests still fails closed on the placeholder.
+plain="$tmp/plain"
+mkdir -p "$plain/factory"
+cp "$HARNESS/factory/checks.sh" "$plain/factory/checks.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-patterns.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-proof.sh"
+chmod +x "$plain/factory/checks.sh" "$plain/factory/check-patterns.sh" "$plain/factory/check-proof.sh"
 set +e
-bash "$HARNESS/factory/checks.sh" >/dev/null 2>&1
-template_code=$?
+plain_out=$(bash "$plain/factory/checks.sh" 2>&1)
+plain_code=$?
 set -e
-[[ "$template_code" -eq 1 ]] || fail "template checks.sh exited $template_code, expected 1"
-pass "5b template checks.sh exits 1 until the target fills it in"
+[[ "$plain_code" -eq 1 ]] || fail "unconfigured checks.sh exited $plain_code: $plain_out"
+grep -q 'no project checks yet' <<<"$plain_out" || fail "placeholder message missing: $plain_out"
+pass "5b unconfigured checks.sh exits 1 with the placeholder"
 
 # Installer: dirty worktree is refused. Clean fixture gets factory/baseline and no push.
 dirty="$tmp/dirty"
