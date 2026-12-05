@@ -27,6 +27,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/GUARDRAILS.md
 - # Guardrails
+- ## Telemetry
 
 ## factory/check-patterns.sh
 - matches_glob()
@@ -163,6 +164,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## Native bindings
 - ## Delegate and collect
 - ## Limits
+- ## Telemetry
 - ## Qualification
 
 ## manager/adapters/claude-agents/em-explorer.md
@@ -184,6 +186,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## Activate
 - ## Native bindings
 - ## Delegate and collect
+- ## Telemetry
 - ## Qualification
 
 ## manager/profiles/re-creation.md
@@ -201,6 +204,9 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## manager/roles/reviewer.md
 - # Reviewer
+
+## manager/templates/codex-telemetry.md
+- # Codex telemetry overrides
 
 ## manager/templates/signoff.md
 - # Human sign-off
@@ -343,6 +349,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fp()
 - make_gate()
   doc: Replication gate. A clean checkout must not see an untracked dirty marker.
+
+## tests/test_telemetry_env.sh
+- fail()
+- pass()
 
 ## tests/test_token_picker.sh
 - fail()
