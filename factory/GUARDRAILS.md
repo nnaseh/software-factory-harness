@@ -26,7 +26,7 @@ These rules apply to every factory job.
 
 Usage stats are off for every worker `factory/bin/swarm` launches. `child_env` assigns `TELEMETRY_OFF` (it does not use `setdefault`), so those values replace anything inherited. Nothing here was live-tested against network traffic. DOCUMENTED means the opt-out is from the tool's official docs and was not live-tested. A row that says "asserted by test_telemetry_env" has a test checking the exported variable or the shipped project file. VERIFIED is not used. UNVERIFIED/FLAG means there is no documented opt-out, or an owner has to act.
 
-The shipped project template `.claude/settings.json` has a Claude Code `env` block. Official Grok CLI docs say a project `.grok/config.toml` only contributes `[mcp_servers]`, `[plugins]`, and `[permission]`; `[features]` and `[telemetry]` in that project file are ignored. Swarm workers get Grok opt-outs from env vars. Keys already present in this repo's project `.grok/config.toml` are inert and may be removed (file left unchanged here).
+The shipped project template `.claude/settings.json` has a Claude Code `env` block. Official Grok CLI docs say a project `.grok/config.toml` only contributes `[mcp_servers]`, `[plugins]`, and `[permission]`; `[features]` and `[telemetry]` in that project file are ignored. Swarm workers get Grok opt-outs from env vars. The inert `[features]` and `[telemetry]` keys were removed from the project `.grok/config.toml`.
 
 | Tool | Opt-out used | Where set | Status |
 | --- | --- | --- | --- |
