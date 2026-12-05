@@ -33,14 +33,14 @@ python3 skills/structured-extract/extract.py \
   --model llama3.2
 ```
 
-The model name comes from `--model` or from `HARNESS_EXTRACT_MODEL`. The default transport is `http://localhost:11434/api/chat` (Ollama `/api/chat`, `stream` false, `format` json). `--transport` may be another URL only when the host is `localhost`, `127.0.0.1`, or `::1`. Any other host is refused before a request is sent. The script does not read API keys or credential files.
+The model name comes from `--model` or from `HARNESS_EXTRACT_MODEL`. `--backend` is `ollama` (the default) or `fake`. The default transport is `http://localhost:11434/api/chat` (Ollama `/api/chat`, `stream` false, `format` json). `--transport` may be another URL only when the host is `localhost`, `127.0.0.1`, or `::1`. Any other host is refused before a request is sent.
 
 `--backend fake --response reply.json` skips the network and grounds the JSON in that file. Tests inject a `post` function into `ollama_items` the same way.
 
-`--backend langextract` imports `langextract` and calls it. The harness does not install that package, and this path is not tested here. When the import fails, the script tells the owner to run this outside the harness:
+`--backend langextract` stays local-Ollama-only. It imports `langextract` and calls `lx.extract` with a `ModelConfig` whose provider is `OllamaLanguageModel` and whose `model_url` is the localhost origin of `--transport`. A model name that selects a cloud provider is refused before that call. The harness does not install the package, and this path is not tested against a live server. When the import fails, the script tells the owner to run this outside the harness:
 
 ```bash
 python3 -m pip install langextract
 ```
 
-That backend can call a hosted model. Do not pass it unless you mean to. The shape follows Google langextract (extraction class, exact text, grounded offsets). See [CREDITS.md](../CREDITS.md). Live Ollama and live langextract are not part of `factory/checks.sh`.
+The shape follows Google langextract (extraction class, exact text, grounded offsets). See [CREDITS.md](../CREDITS.md). Live Ollama and live langextract are not part of `factory/checks.sh`.

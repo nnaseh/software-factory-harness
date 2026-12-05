@@ -7,7 +7,7 @@ For platform switches and chat resumes, follow [HANDOFF.md](../HANDOFF.md) befor
 ## Activate
 
 1. Identify the target project root and the absolute `manager_root`: the directory containing `CORE.md`, `roles/`, and `templates/`. Its default deployed location is `<project-root>/.engineering-manager`; this source repository stores it at `manager/`. Preserve the project's existing instruction files.
-2. The owner signs in to `agy` with a Google account outside the harness. That sign-in is the owner's OAuth flow. The harness never reads `agy` credentials, the OS keyring, or an API key, and it never starts the sign-in.
+2. The owner signs in to `agy` with a Google account outside the harness. That sign-in is the owner's OAuth flow. The harness never reads `agy` credentials or the OS keyring, and it never starts the sign-in.
 3. Do not put an `agy` worker in the default `factory/config.json`. A project that wants the optional third swarm worker adds it only after `grok` and `claude`, with role strings that match a safe token (`[a-z][a-z0-9._-]{0,40}`). Those strings do not have to be `opus`, `sonnet`, and `haiku`. Example, not enabled here:
 
 ```json
@@ -50,8 +50,7 @@ Install bundled skills only through [SKILLS.md](../SKILLS.md) when the owner is 
 - Harness workers may run `agy` only with `--mode plan`.
 - `--mode accept-edits` and `--mode auto` are forbidden until the owner approves them. The swarm launcher rejects both, including `--mode=<mode>`.
 - Any argument containing `--dangerously` is rejected, which covers `--dangerously-skip-permissions`. Do not document that flag as allowed and do not pass it.
-- The child environment drops `GOOGLE_API_KEY` and `GEMINI_API_KEY` for every worker, along with the other provider tokens the launcher already removes. The harness does not read those variables.
-- No API key is required. Sign-in stays a Google account action the owner performs outside the harness.
+- Sign-in stays a Google account action the owner performs outside the harness. The launcher does not accept a provider credential.
 - The Gemini CLI is not a worker and has no adapter here.
 
 ## Qualification

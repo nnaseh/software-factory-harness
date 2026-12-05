@@ -1,6 +1,6 @@
 {
   "name": "agy",
-  "description": "Optional third swarm worker. Plan mode only. Google account sign-in stays outside the harness. No API key.",
+  "description": "Optional third swarm worker. Plan mode only. Google account sign-in stays outside the harness.",
   "version": "1.0.0",
   "url": "stdio:agy",
   "provider": {
