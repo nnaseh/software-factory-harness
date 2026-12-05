@@ -1,0 +1,30 @@
+{
+  "name": "Verifier",
+  "description": "Independent check of spec, diff, and test output before the approver. Does not change product files.",
+  "version": "1.0.0",
+  "url": "stdio:verifier",
+  "provider": {
+    "organization": "factory-harness",
+    "url": "file:manager/roles/verifier.md"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "verify",
+      "name": "Verify",
+      "description": "Sign off from spec, diff, and checks.log only.",
+      "tags": ["read-only", "verifier"]
+    }
+  ],
+  "x-harness": {
+    "role": "verifier",
+    "adapter": "manager/roles/verifier.md",
+    "permissions": "read-only"
+  }
+}

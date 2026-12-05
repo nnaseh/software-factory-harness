@@ -11,6 +11,7 @@ Nothing here is served, bound to a port, or published. There is no agent endpoin
 | Explorer | [cards/explorer.json](cards/explorer.json) |
 | Implementer | [cards/implementer.json](cards/implementer.json) |
 | Reviewer | [cards/reviewer.json](cards/reviewer.json) |
+| Verifier | [cards/verifier.json](cards/verifier.json) |
 | grok | [cards/grok.json](cards/grok.json) |
 | claude | [cards/claude.json](cards/claude.json) |
 | codex | [cards/codex.json](cards/codex.json) |
