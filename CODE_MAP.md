@@ -35,6 +35,24 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/checks.sh
 
+## factory/evals/README.md
+- # Local eval cases
+
+## factory/evals/goal_ok.py
+- doc: Eval helper: AGENTS.md still has its goal heading and stays within 50 lines.
+
+## factory/evals/run-evals.sh
+
+## factory/evals/run_evals.py
+- doc: Run local eval cases. Stdlib only. No network and no shell.
+- def die(msg, code=1)
+- def unquoted_operator(command)
+- def path_inside(root, token)
+- def command_error(root, command)
+- def load_case(path)
+- def run_case(root, case)
+- def main(argv)
+
 ## factory/list-pattern-debt.sh
 
 ## factory/metrics.sh
@@ -77,6 +95,17 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - block()
 
 ## install.sh
+
+## interop/a2a/MAPPING.md
+- # A2A records to manager records
+- ## Task
+- ## Message
+- ## Artifact
+- ## Context
+- ## What is not mapped
+
+## interop/a2a/README.md
+- # Local A2A cards
 
 ## manager/CONTRACTS.md
 - # Manager record contracts
@@ -128,6 +157,14 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - ## Install or adopt in an active project
 - ## Bindings and verification
 
+## manager/adapters/antigravity.md
+- # Antigravity adapter
+- ## Activate
+- ## Native bindings
+- ## Delegate and collect
+- ## Limits
+- ## Qualification
+
 ## manager/adapters/claude-agents/em-explorer.md
 
 ## manager/adapters/claude-agents/em-implementer.md
@@ -165,6 +202,9 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## manager/roles/reviewer.md
 - # Reviewer
 
+## manager/templates/signoff.md
+- # Human sign-off
+
 ## prompts/KICKOFF.md
 - # Reusable project kickoff prompt
 
@@ -200,6 +240,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def render(root, patterns)
 - def main(argv)
 
+## tests/test_a2a.py
+- doc: Local A2A cards match the schema subset and name no public URL.
+- def type_ok(value, expected)
+- def validate(instance, schema, path='$')
+- def walk_strings(value, path, hits)
+
 ## tests/test_checks.sh
 - fail()
 - pass()
@@ -212,10 +258,20 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - expect_deny()
 - expect_allow()
 
+## tests/test_evals.sh
+- fail()
+- pass()
+
 ## tests/test_factory_swarm.sh
 - fail()
 - pass()
 - flow()
+
+## tests/test_gate_hook.sh
+- fail()
+- pass()
+- setup()
+- run_hook()
 
 ## tests/test_guards.sh
 - fail()
@@ -257,6 +313,9 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fail()
 - pass()
 
+## tests/test_signoff.py
+- doc: signoff.json parses, and decided_by stays empty until a person fills it.
+
 ## tests/test_skills.py
 - doc: Every bundled skill has frontmatter, and skill links resolve.
 - def frontmatter(text)
@@ -266,6 +325,17 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fail()
 - pass()
 - run_hook()
+
+## tests/test_structured_extract.py
+- doc: Grounded extraction against a local stub. No real Ollama and no package install.
+- def check(condition, message)
+- class LocalServer
+- def server_bind(self)
+- class Handler
+- def do_POST(self)
+- def log_message(self, fmt, *args)
+- def run_cli(tmp, extra)
+- def inject(url, body)
 
 ## tests/test_swarm.sh
 - fail()
