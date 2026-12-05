@@ -1,0 +1,3 @@
+upstream=https://github.com/RinDig/icm-architect
+sha=8bc2f5610d3843b3ffa31a142effe6b6337fef3c
+fork=https://github.com/nnaseh/icm-architect (pending gh login)

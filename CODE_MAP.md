@@ -45,6 +45,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/check-proof.sh
 
+## factory/check-walk.sh
+
 ## factory/checks.sh
 
 ## factory/evals/README.md
@@ -398,6 +400,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - pass()
 - job()
 - bundle()
+
+## tests/test_walk.sh
+- fail()
+- pass()
 
 ## tools/test_verify_manager.py
 - doc: Focused contract and package regressions; no provider calls, and writes only under temporary folders.

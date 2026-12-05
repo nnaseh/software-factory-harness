@@ -59,6 +59,9 @@ for path in sorted(SKILLS.rglob("SKILL.md")):
         errors.append(f"{folder}: frontmatter description is empty")
 
 for path in sorted(SKILLS.rglob("*.md")):
+    # Starter templates contain workspace-relative paths that only exist after scaffolding.
+    if "templates" in path.parts:
+        continue
     text = path.read_text(encoding="utf-8")
     for raw in LINK.findall(text):
         target = raw.split("#", 1)[0]
@@ -66,13 +69,15 @@ for path in sorted(SKILLS.rglob("*.md")):
             continue
         if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", target):
             continue
+        if "{" in target:
+            continue
         dest = (path.parent / target).resolve()
         if dest.exists():
             continue
         errors.append(f"{path.relative_to(ROOT)}: missing skill link {raw}")
 
 BASE = {
-    "architect", "archify", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
+    "architect", "archify", "icm-architect", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro",
     "correct", "create-formal-verification-skill", "create-verification-skill",
     "factory-help", "factory-mode", "factory-setup", "figure-it-out", "how",
     "in-your-own-words", "interrogate", "ketchup-video", "ketchup",
