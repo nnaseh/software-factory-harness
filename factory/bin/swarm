@@ -308,9 +308,11 @@ def cmd_run(args):
         (logs / f"{task['id']}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         log_path = logs / f"{task['id']}.log"
         log_file = open(log_path, "w", encoding="utf-8")
+        wrap = Path(__file__).resolve().parent / "rtk-wrap"
+        launch = [str(wrap), *argv] if wrap.is_file() else argv
         try:
             proc = subprocess.Popen(
-                argv,
+                launch,
                 cwd=worktree,
                 stdin=subprocess.DEVNULL,
                 stdout=log_file,
@@ -353,11 +355,12 @@ def cmd_run(args):
     findings.write_text("\n".join(rows) + "\n", encoding="utf-8")
     empty_jobs = Path(args.run) / "empty-jobs"
     empty_jobs.mkdir(exist_ok=True)
-    health = subprocess.run(
-        ["bash", str(HEALTH), "--jobs", str(empty_jobs), "--findings", str(findings),
-         "--config", state["config"]],
-        capture_output=True, text=True,
-    )
+    health_argv = ["bash", str(HEALTH), "--jobs", str(empty_jobs), "--findings", str(findings),
+                   "--config", state["config"]]
+    wrap = Path(__file__).resolve().parent / "rtk-wrap"
+    if wrap.is_file():
+        health_argv = [str(wrap), *health_argv]
+    health = subprocess.run(health_argv, capture_output=True, text=True)
     (Path(args.run) / "health.txt").write_text((health.stdout or "") + (health.stderr or ""), encoding="utf-8")
     if health.returncode != 0:
         state["state"] = "workers-failed"
