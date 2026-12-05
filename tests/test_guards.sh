@@ -48,9 +48,13 @@ assert cfg["auto_merge"] is False, cfg.get("auto_merge")
 assert cfg["human_merge_required"] is True
 assert cfg["labels"]["needs_human"] == "factory:needs-human"
 assert "merge_method" not in cfg, cfg.get("merge_method")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root / "factory/bin"))
+from portable import follow  # core.symlinks=false leaves the skill links as text files
+skill_path = follow(root / ".claude/skills/factory/SKILL.md")
 files = [
     root / ".claude/agents/approver.md",
-    root / ".claude/skills/factory/SKILL.md",
+    skill_path,
     root / "factory/bin/job",
     root / "factory/GUARDRAILS.md",
     root / "factory/config.json",
@@ -64,7 +68,7 @@ for path in files:
 approver = (root / ".claude/agents/approver.md").read_text()
 assert "ESCALATE" in approver
 assert "APPROVE" not in approver
-skill = (root / ".claude/skills/factory/SKILL.md").read_text()
+skill = skill_path.read_text()
 assert "never merges" in skill
 print("approver has no auto-merge; factory:needs-human is required")
 PY
@@ -98,6 +102,8 @@ job = {"worktree": str(root), "round": 1}
 (root / "factory/jobs/001-placeholder/job.json").write_text(json.dumps(job))
 PY
 git -C "$gate" init -b main >/dev/null
+git -C "$gate" config user.email fixture@example.com
+git -C "$gate" config user.name fixture
 git -C "$gate" add factory
 git -C "$gate" commit -m "placeholder gate fixture" >/dev/null
 git -C "$gate" update-ref refs/remotes/origin/main HEAD
@@ -130,6 +136,8 @@ pass "5b unconfigured checks.sh exits 1 with the placeholder"
 dirty="$tmp/dirty"
 mkdir -p "$dirty"
 git -C "$dirty" init -b main >/dev/null
+git -C "$dirty" config user.email fixture@example.com
+git -C "$dirty" config user.name fixture
 git -C "$dirty" commit --allow-empty -m "init" >/dev/null
 echo "x" > "$dirty/untracked.txt"
 set +e
@@ -145,6 +153,8 @@ clean="$tmp/clean"
 bare="$tmp/bare.git"
 mkdir -p "$clean"
 git -C "$clean" init -b main >/dev/null
+git -C "$clean" config user.email fixture@example.com
+git -C "$clean" config user.name fixture
 git -C "$clean" commit --allow-empty -m "init" >/dev/null
 bash "$HARNESS/install.sh" --skip-token-setup "$clean" >/dev/null
 [[ "$(git -C "$clean" branch --show-current)" == "factory/baseline" ]] || fail "branch is $(git -C "$clean" branch --show-current)"

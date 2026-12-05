@@ -51,8 +51,17 @@ if [[ -z "$target" ]]; then
   exit 2
 fi
 
+# Git Bash on Windows: ask for real symlinks; the skill link trees fall back to copies below.
+case "$(uname -s)" in MSYS*|MINGW*|CYGWIN*) win=1; export MSYS=winsymlinks:nativestrict CYGWIN=winsymlinks:nativestrict ;; *) win=0 ;; esac
+if command -v python3 >/dev/null 2>&1; then py=python3
+elif command -v python >/dev/null 2>&1; then py=python
+elif [[ "$skip_token" -eq 0 && ( -n "$answers" || -t 0 ) ]]; then echo "install: python3 (or python) is required" >&2; exit 1; fi
+
 HARNESS=$(cd -P "$(dirname "$0")" && pwd)
 TARGET=$(cd -P "$target" && pwd)
+# A harness checkout with core.symlinks=false holds its links as text files: rebuild the link trees as on Windows.
+rebuild=$win
+if [[ "$win" -eq 0 && -n "${py:-}" ]] && ! "$py" "$HARNESS/factory/bin/portable.py" check --root "$HARNESS" 2>/dev/null; then rebuild=1; fi
 
 case "$TARGET" in
   "$HARNESS"|"$HARNESS"/*)
@@ -97,7 +106,18 @@ backup="$TARGET/factory-harness-backup/$stamp"
 for rel in .claude factory guards manager tools prompts .agents .grok .harness skills; do
   if [[ -e "$TARGET/$rel" || -L "$TARGET/$rel" ]]; then
     mkdir -p "$backup/$rel"
-    cp -R "$TARGET/$rel/." "$backup/$rel/"
+    if [[ "$win" -eq 1 ]]; then
+      if ! cp -RL "$TARGET/$rel/." "$backup/$rel/"; then
+        echo "install: warning: backup of $rel reported errors" >&2
+        # Dangling links make cp -RL fail and are not worth failing for; a missing file is.
+        if [[ "$(find -L "$TARGET/$rel" -type f | wc -l)" -ne "$(find "$backup/$rel" -type f | wc -l)" ]]; then
+          echo "install: backup of $rel is incomplete. Nothing was removed. Fix the errors above and re-run." >&2
+          exit 1
+        fi
+      fi
+    else
+      cp -R "$TARGET/$rel/." "$backup/$rel/"
+    fi
   fi
 done
 if [[ -f "$TARGET/.harness-verify" ]]; then
@@ -120,13 +140,41 @@ fi
 
 mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok" "$TARGET/.harness"
 cp -R "$HARNESS/skills" "$TARGET/skills"
-cp -R "$HARNESS/.claude/." "$TARGET/.claude/"
+if [[ "$rebuild" -eq 0 ]]; then
+  cp -R "$HARNESS/.claude/." "$TARGET/.claude/"
+fi
 cp -R "$HARNESS/factory/." "$TARGET/factory/"
 cp -R "$HARNESS/guards/." "$TARGET/guards/"
 cp -R "$HARNESS/manager/." "$TARGET/manager/"
 cp -R "$HARNESS/tools/." "$TARGET/tools/"
 cp -R "$HARNESS/prompts/." "$TARGET/prompts/"
-cp -R "$HARNESS/.agents/." "$TARGET/.agents/"
+if [[ "$rebuild" -eq 0 ]]; then
+  cp -R "$HARNESS/.agents/." "$TARGET/.agents/"
+else
+  # Copy everything but the skills link trees, then rebuild them: a real link if
+  # the OS allows it, else a copy of skills/<name>.
+  shopt -s nullglob dotglob
+  for src in .claude .agents; do
+    for entry in "$HARNESS/$src"/*; do
+      [[ "$(basename "$entry")" == skills ]] || cp -R "$entry" "$TARGET/$src/"
+    done
+  done
+  shopt -u nullglob dotglob
+  mkdir -p "$TARGET/.agents/skills" "$TARGET/.claude/skills"
+  [[ -f "$HARNESS/.agents/skills/README.md" ]] && cp "$HARNESS/.agents/skills/README.md" "$TARGET/.agents/skills/README.md"
+  link_or_copy() { # link_or_copy <link target> <link path>
+    ln -s "$1" "$2" 2>/dev/null || true
+    if [[ -L "$2" && "$(readlink "$2" | tr '\\' '/')" == "$1" ]]; then return; fi
+    rm -rf "$2"
+    cp -R "$TARGET/skills/$name" "$2"
+  }
+  for dir in "$TARGET"/skills/*/; do
+    name=$(basename "$dir")
+    [[ -f "$dir/SKILL.md" ]] || continue
+    link_or_copy "../../skills/$name" "$TARGET/.agents/skills/$name"
+    link_or_copy "../../.agents/skills/$name" "$TARGET/.claude/skills/$name"
+  done
+fi
 cp -R "$HARNESS/.grok/." "$TARGET/.grok/"
 cp -R "$HARNESS/.harness/." "$TARGET/.harness/"
 cp "$HARNESS/.harness-verify" "$TARGET/.harness-verify"
@@ -139,7 +187,7 @@ chmod +x "$TARGET/.git/hooks/pre-push"
 
 ignore="$TARGET/.gitignore"
 touch "$ignore"
-for line in '/factory/jobs/' '/.worktrees/'; do
+for line in '/factory/jobs/' '/.worktrees/' '__pycache__/'; do
   if ! grep -Fxq "$line" "$ignore"; then
     printf '%s\n' "$line" >> "$ignore"
   fi
@@ -148,9 +196,9 @@ done
 if [[ "$skip_token" -eq 1 ]]; then
   echo "install: skipped token-setup (--skip-token-setup)"
 elif [[ -n "$answers" ]]; then
-  python3 "$TARGET/factory/bin/token-setup" --project "$TARGET" --answers "$answers"
+  "$py" "$TARGET/factory/bin/token-setup" --project "$TARGET" --answers "$answers"
 elif [[ -t 0 ]]; then
-  python3 "$TARGET/factory/bin/token-setup" --project "$TARGET"
+  "$py" "$TARGET/factory/bin/token-setup" --project "$TARGET"
 else
   echo "install: skipped token-setup (no TTY and no --answers file). Re-run factory/bin/token-setup --project $TARGET --answers FILE."
 fi

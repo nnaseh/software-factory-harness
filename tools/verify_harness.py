@@ -1,11 +1,17 @@
 """Check this harness template: hook syntax, in-repo redaction, and the shared gate."""
 from pathlib import Path
 import json
+import os
+import platform
 import shutil
 import subprocess
+import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "factory" / "bin"))
+from portable import symlinks_off
 bash = shutil.which("bash")
 assert bash, "Bash is required"
 
@@ -59,18 +65,22 @@ assert (mode / "SKILL.md").is_file() and (mode / "worker.md").is_file()
 assert (mode / "playbooks").is_dir()
 found = {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")}
 assert "factory-mode" in found and "factory" in found and len(found) == 21
+def link_ok(link, target, canon):
+    # symlink, or git's text-file stand-in, or a copied dir (Windows without symlinks)
+    if link.is_symlink():
+        return os.readlink(link).replace("\\", "/") == target and link.resolve() == canon.resolve()
+    if not (os.name == "nt" or platform.system().startswith(("MINGW", "MSYS", "CYGWIN")) or symlinks_off(link.parent)):
+        return False  # off Windows only a real symlink counts, unless git has core.symlinks=false
+    if link.is_file():
+        return link.read_text().strip().replace("\\", "/") == target
+    return link.is_dir() and (link / "SKILL.md").is_file() and (link / "SKILL.md").read_bytes() == (canon / "SKILL.md").read_bytes()
 for name in sorted(found):
-    agent_link = ROOT / ".agents" / "skills" / name
-    assert agent_link.is_symlink(), f".agents/skills/{name} must be a symlink"
-    assert str(agent_link.readlink()) == f"../../skills/{name}", name
-    assert agent_link.resolve() == (ROOT / "skills" / name).resolve(), name
-    claude_link = ROOT / ".claude" / "skills" / name
-    assert claude_link.is_symlink(), f".claude/skills/{name} must be a symlink"
-    assert str(claude_link.readlink()) == f"../../.agents/skills/{name}", name
-    assert claude_link.resolve() == (ROOT / "skills" / name).resolve(), name
+    assert link_ok(ROOT / ".agents" / "skills" / name, f"../../skills/{name}", ROOT / "skills" / name), f".agents/skills/{name}"
+    assert link_ok(ROOT / ".claude" / "skills" / name, f"../../.agents/skills/{name}", ROOT / "skills" / name), f".claude/skills/{name}"
 discovered = ROOT / ".claude" / "skills" / "factory" / "SKILL.md"
 canonical = ROOT / "skills" / "factory" / "SKILL.md"
-assert discovered.resolve() == canonical.resolve()
+# a text-file link has no SKILL.md under it; link_ok above already checked it
+assert not discovered.exists() or discovered.resolve() == canonical.resolve() or discovered.read_bytes() == canonical.read_bytes()
 assert "factory-mode/worker.md" in (ROOT / ".claude" / "agents" / "builder.md").read_text(encoding="utf-8")
 
 print("PASS: hook syntax, in-repo redact hook, shared factory/checks.sh gate, and one skill tree.")

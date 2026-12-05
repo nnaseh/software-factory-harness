@@ -32,7 +32,7 @@ pass "config: ui.ui sonnet, ux and security unchanged, final opus, non_dev and m
 # --- fixture repo: real route, job and pick-skill ---------------------------
 repo="$tmp/repo"
 mkdir -p "$repo/factory/bin" "$repo/factory/jobs"
-for f in route job pick-skill; do cp "$HARNESS/factory/bin/$f" "$repo/factory/bin/$f"; done
+for f in route job pick-skill portable.py; do cp "$HARNESS/factory/bin/$f" "$repo/factory/bin/$f"; done
 cp "$HARNESS/factory/config.json" "$repo/factory/config.json"
 ln -s "$HARNESS/skills" "$repo/skills"
 ln -s "$HARNESS/.harness" "$repo/.harness"

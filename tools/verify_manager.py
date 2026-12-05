@@ -9,6 +9,9 @@ import sys
 import tomllib
 from urllib.parse import unquote
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "factory" / "bin"))
+from portable import follow, symlinks_off  # git core.symlinks=false: links are text files or copies
+
 
 RESULTS = {"PASS", "PARTIAL", "FAIL", "BLOCKED", "NOT_RUN"}
 TASK_STATES = {"planned", "ready", "running", "blocked", "in_review", "accepted", "accepted_with_gaps", "failed", "cancelled"}
@@ -249,14 +252,16 @@ def verify_package(root):
     required += [f"manager/adapters/{provider}.md" for provider in ("codex", "claude-code", "antigravity")]
     required += [f"manager/adapters/{provider}-agents/em-{role}.{extension}" for provider, extension in (("codex", "toml"), ("claude", "md")) for role in ("explorer", "implementer", "reviewer")]
     for relative in required:
-        if not (root / relative).is_file():
+        if not follow(root / relative).is_file():
             errors.append(f"missing package file: {relative}")
     for name in SKILLS:
-        path = root / ".agents" / "skills" / name / "SKILL.md"
+        path = follow(root / ".agents" / "skills" / name / "SKILL.md")
         if not path.is_file():
             continue
         canonical = root / "skills" / name / "SKILL.md"
-        if not canonical.is_file() or path.resolve() != canonical.resolve():
+        # A copy counts only in a core.symlinks=false checkout (materialized links).
+        if not canonical.is_file() or (path.resolve() != canonical.resolve()
+                                       and not (symlinks_off(root) and path.read_bytes() == canonical.read_bytes())):
             errors.append(f"{name}: discovery path is not the canonical skills/{name} tree")
         content = path.read_text(encoding="utf-8")
         header = re.match(r"\A---\n(.*?)\n---(?:\n|$)", content, re.DOTALL)
@@ -289,7 +294,7 @@ def verify_package(root):
         if "engineering-evidence" not in names:
             errors.append(f"{path.name}: missing engineering-evidence preload in skills list")
         for name in names:
-            if name not in SKILLS or not (root / ".agents" / "skills" / name / "SKILL.md").is_file():
+            if name not in SKILLS or not follow(root / ".agents" / "skills" / name / "SKILL.md").is_file():
                 errors.append(f"{path.name}: unavailable bundled skill {name}")
     for path in (root / "manager" / "adapters" / "codex-agents").glob("*.toml"):
         try:

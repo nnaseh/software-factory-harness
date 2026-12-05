@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
-from verify_manager import find_citations, main, render_feature_map, validate_record, verify_package
+from verify_manager import find_citations, follow, main, render_feature_map, validate_record, verify_package
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -329,17 +329,19 @@ class CitationTests(unittest.TestCase):
 class SkillPackageTests(unittest.TestCase):
     def changed_text_errors(self, relative, change):
         original = Path.read_text
-        target = ROOT / relative
+        # The path and its text-pointer target (core.symlinks=false) are the same file.
+        targets = {ROOT / relative, follow(ROOT / relative)}
         def read(path, *args, **kwargs):
             text = original(path, *args, **kwargs)
-            return change(text) if path == target else text
+            return change(text) if path in targets else text
         with patch.object(Path, "read_text", read):
             return verify_package(ROOT)
 
     def test_missing_skill_cannot_pass_as_complete_package(self):
         original = Path.is_file
         missing = ROOT / ".agents/skills/engineering-evidence/SKILL.md"
-        with patch.object(Path, "is_file", lambda path: False if path == missing else original(path)):
+        missing = {missing, follow(missing)}  # same file via a text pointer (core.symlinks=false)
+        with patch.object(Path, "is_file", lambda path: False if path in missing else original(path)):
             errors = verify_package(ROOT)
         self.assertIn("missing package file: .agents/skills/engineering-evidence/SKILL.md", errors)
         self.assertTrue(any("unavailable bundled skill engineering-evidence" in error for error in errors))
@@ -364,6 +366,38 @@ class SkillPackageTests(unittest.TestCase):
         errors = self.changed_text_errors("manager/adapters/codex-agents/em-explorer.toml", lambda text: 'skills = ["engineering-evidence"]\n' + text.replace("project_root/.agents/skills/engineering-evidence/SKILL.md", "unavailable/SKILL.md"))
         self.assertIn("em-explorer.toml: unsupported Codex skills field; use explicit instructions", errors)
         self.assertIn("em-explorer.toml: missing explicit engineering-evidence skill read", errors)
+
+    def test_text_link_and_materialized_checkouts_pass(self):
+        # git core.symlinks=false: links are text files, and after `portable.py materialize` copies.
+        import shutil
+        import subprocess
+        from portable import materialize
+
+        def git(repo, *args):
+            return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True).stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "harness"
+            shutil.copytree(ROOT, repo, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            git(repo, "init", "-q")
+            git(repo, "config", "core.symlinks", "false")
+            for entry in git(ROOT, "ls-files", "-s", "-z", "--", ".agents/skills", ".claude/skills").split(b"\0"):
+                meta, _, rel = entry.decode().partition("\t")
+                if not meta.startswith("120000 "):
+                    continue
+                sha = meta.split()[1]
+                git(repo, "update-index", "--add", "--cacheinfo", f"120000,{sha},{rel}")
+                link = repo / rel
+                if link.is_dir() and not link.is_symlink():
+                    shutil.rmtree(link)
+                else:
+                    link.unlink()
+                link.write_bytes(git(ROOT, "cat-file", "blob", sha))
+            self.assertEqual(verify_package(repo), [])
+            self.assertTrue(materialize(repo))
+            self.assertEqual(verify_package(repo), [])
+            git(repo, "config", "core.symlinks", "true")  # a real-symlink checkout still rejects copies
+            self.assertIn("project-memory: discovery path is not the canonical skills/project-memory tree", verify_package(repo))
 
 
 if __name__ == "__main__":

@@ -1,10 +1,15 @@
 """Every bundled skill has frontmatter, and skill links resolve."""
+import os
+import platform
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "factory" / "bin"))
+from portable import symlinks_off
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 errors = []
 count = 0
@@ -93,27 +98,23 @@ if found != BASE:
         + ", ".join(sorted(found - BASE))
     )
 
-def same_tree(link, canonical):
-    return link.is_symlink() and link.resolve() == canonical.resolve()
+def link_ok(link, target, canon):
+    # symlink, or git's text-file stand-in, or a copied dir (Windows without symlinks)
+    if link.is_symlink():
+        return os.readlink(link).replace("\\", "/") == target and link.resolve() == canon.resolve()
+    if not (os.name == "nt" or platform.system().startswith(("MINGW", "MSYS", "CYGWIN")) or symlinks_off(link.parent)):
+        return False  # off Windows only a real symlink counts, unless git has core.symlinks=false
+    if link.is_file():
+        return link.read_text().strip().replace("\\", "/") == target
+    return link.is_dir() and (link / "SKILL.md").is_file() and (link / "SKILL.md").read_bytes() == (canon / "SKILL.md").read_bytes()
 
 agents = ROOT / ".agents" / "skills"
 claude = ROOT / ".claude" / "skills"
 for name in sorted(found):
-    agent_link = agents / name
-    if not same_tree(agent_link, SKILLS / name):
-        errors.append(f".agents/skills/{name} is not a symlink to skills/{name}")
-    else:
-        target = agent_link.readlink()
-        if str(target) != f"../../skills/{name}":
-            errors.append(f".agents/skills/{name} target is {target}")
-    claude_link = claude / name
-    if not claude_link.is_symlink():
-        errors.append(f".claude/skills/{name} is not a symlink")
-        continue
-    if str(claude_link.readlink()) != f"../../.agents/skills/{name}":
-        errors.append(f".claude/skills/{name} does not point through .agents/skills")
-    if not same_tree(claude_link, SKILLS / name):
-        errors.append(f".claude/skills/{name} does not resolve to skills/{name}")
+    if not link_ok(agents / name, f"../../skills/{name}", SKILLS / name):
+        errors.append(f".agents/skills/{name} is not a link or copy of skills/{name}")
+    if not link_ok(claude / name, f"../../.agents/skills/{name}", SKILLS / name):
+        errors.append(f".claude/skills/{name} is not a link or copy of skills/{name}")
 
 print(f"skills: {count}")
 if errors:

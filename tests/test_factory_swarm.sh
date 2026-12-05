@@ -223,12 +223,16 @@ printf 'APPROVED\n' | python3 "$SWARM" approve-plan --run "$run" >/dev/null
 python3 "$SWARM" run --run "$run" --bin-dir "$bins" >/dev/null
 [[ "$(python3 "$SWARM" status --run "$run")" == "awaiting-merge-approval" ]] || fail "run state"
 [[ "$(wc -l < "$bins/calls" | tr -d ' ')" == "2" ]] || fail "expected two stub calls: $(cat "$bins/calls")"
-grep -q '/grok$' "$bins/calls" || fail "grok stub did not run: $(cat "$bins/calls")"
-grep -q '/claude$' "$bins/calls" || fail "claude stub did not run: $(cat "$bins/calls")"
-python3 - "$run" "$repo" <<'PY'
+# Windows writes C:\...\grok, maybe with CR.
+tr -d '\r' <"$bins/calls" | grep -Eq '[/\\]grok$' || fail "grok stub did not run: $(cat "$bins/calls")"
+tr -d '\r' <"$bins/calls" | grep -Eq '[/\\]claude$' || fail "claude stub did not run: $(cat "$bins/calls")"
+python3 - "$run" "$repo" "$HARNESS/factory/bin" <<'PY'
 import json, sys
 from pathlib import Path
 run, repo = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, sys.argv[3])
+import os
+from portable import same_path  # the stub's $PWD is a Git Bash path on Windows
 state = json.loads((run / "state.json").read_text())
 assert [task["cli"] for task in state["tasks"]] == ["grok", "claude"]
 cwds = []
@@ -254,7 +258,8 @@ for task in state["tasks"]:
         agents = argv[argv.index("--agents") + 1]
         assert "opus" in agents and "sonnet" in agents and "haiku" in agents
     assert (Path(cwd) / "stamp-cli").read_text().strip() == task["cli"]
-    assert (Path(cwd) / "stamp-dir").read_text().strip() == cwd
+    stamp = (Path(cwd) / "stamp-dir").read_text().strip()
+    assert (stamp == cwd) if os.name != "nt" else same_path(stamp, cwd), (stamp, cwd)
 assert cwds[0] != cwds[1]
 print("worktrees isolated; argv has no bypass flag")
 PY
@@ -393,10 +398,13 @@ python3 "$SWARM" plan --repo "$repo" --tasks "$tmp/tasks3.json" --out "$run3" --
 printf 'APPROVED\n' | python3 "$SWARM" approve-plan --run "$run3" >/dev/null
 python3 "$SWARM" run --run "$run3" --bin-dir "$bins3" >/dev/null
 [[ "$(python3 "$SWARM" status --run "$run3")" == "awaiting-merge-approval" ]] || fail "agy run state"
-python3 - "$run3" "$repo" <<'PY'
+python3 - "$run3" "$repo" "$HARNESS/factory/bin" <<'PY'
 import json, sys
 from pathlib import Path
 run, repo = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, sys.argv[3])
+import os
+from portable import same_path  # the stub's $PWD is a Git Bash path on Windows
 state = json.loads((run / "state.json").read_text())
 assert [task["cli"] for task in state["tasks"]] == ["grok", "claude", "agy"]
 for task in state["tasks"]:
@@ -414,7 +422,8 @@ for task in state["tasks"]:
         assert "--cwd" not in argv
         assert "manager: agy-plan" in argv[2]
         assert argv[argv.index("--mode") + 1] == "plan"
-        assert (Path(record["cwd"]) / "stamp-dir").read_text().strip() == record["cwd"]
+        stamp = (Path(record["cwd"]) / "stamp-dir").read_text().strip()
+        assert (stamp == record["cwd"]) if os.name != "nt" else same_path(stamp, record["cwd"]), (stamp, record["cwd"])
 print("agy argv is plan mode in the worktree")
 PY
 pass "agy is an optional third worker and stays in plan mode"

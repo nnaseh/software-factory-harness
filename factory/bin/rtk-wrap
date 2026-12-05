@@ -6,6 +6,19 @@ if [ "$#" -lt 1 ]; then
   exit 2
 fi
 if command -v rtk >/dev/null 2>&1; then
+  # RTK_WRAP_UNAME: test-only override of the detected OS.
+  case "${RTK_WRAP_UNAME:-$(uname -s)}" in
+    MINGW*|MSYS*|CYGWIN*)
+      # Native rtk cannot exec a #! script (exit 126). Run anything that is not a
+      # native program directly, unfiltered; sh reads its shebang.
+      t=$1
+      case "$t" in */*|*\\*) ;; *) t=$(command -v "$t" 2>/dev/null) || t=$1 ;; esac
+      case "$t" in
+        *.[eE][xX][eE]|*.[cC][mM][dD]|*.[bB][aA][tT]|*.[cC][oO][mM]) ;;
+        *) [ -f "$t.exe" ] || exec "$@" ;;
+      esac
+      ;;
+  esac
   exec rtk run "$@"
 fi
 exec "$@"

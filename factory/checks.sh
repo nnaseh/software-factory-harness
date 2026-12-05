@@ -24,7 +24,9 @@
 # installed project does not carry. Local eval cases run in every case.
 set -euo pipefail
 
-script_dir=$(cd -P "$(dirname "$0")" && pwd)
+# Finds its own folder without an external dirname, so a bare PATH still reaches the missing-tool messages.
+case "$0" in */*) script_dir=${0%/*} ;; *\\*) script_dir=${0%\\*} ;; *) script_dir=. ;; esac
+script_dir=$(cd -P "${script_dir:-/}" && pwd)
 bash "$script_dir/check-patterns.sh"
 # Proof files stay on disk. check-proof.sh checks path, existence, and size.
 bash "$script_dir/check-proof.sh"
@@ -39,6 +41,10 @@ export HARNESS_CHECKS_ROOT="$script_dir"
 
 root=$(cd -P "$script_dir/.." && pwd)
 cd "$root"
+# Warn only: with git core.symlinks=false links are text files; it prints the command that makes them real.
+if [[ -f "$script_dir/bin/portable.py" ]] && command -v python3 >/dev/null 2>&1; then
+  python3 "$script_dir/bin/portable.py" check --root "$root" || echo "factory/checks.sh: the link warning above is a warning only; checks continue." >&2
+fi
 # Print the command, then run it; a missing tool fails the whole run.
 ran=0
 run() {

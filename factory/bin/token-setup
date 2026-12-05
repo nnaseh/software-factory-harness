@@ -2,15 +2,17 @@
 """Write a lean, tool-neutral context file and the ignore files around it.
 
 Usage:
-  token-setup --project DIR [--answers answers.json] [--dry-run] [--force]
+  token-setup --project DIR [--answers answers.json] [--dry-run] [--force] [--non-interactive]
 
 With no --answers and a terminal, asks five questions, one at a time.
-With no --answers and no terminal, prints the questions and writes nothing.
+With no --answers and no terminal (or --non-interactive, HARNESS_NONINTERACTIVE=1,
+or input ending early), prints the questions, writes nothing, and exits 2.
 """
 
 import argparse
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -55,6 +57,11 @@ def die(msg, code=2):
     sys.exit(code)
 
 
+def write_lf(path, text):
+    # write_text(newline=...) needs Python 3.10; bytes skip newline translation on Windows
+    path.write_bytes(text.encode("utf-8"))
+
+
 def one_line(text):
     return " ".join((text or "").replace("\r", " ").split()) or "-"
 
@@ -72,18 +79,22 @@ def read_answers(path):
     return {key: one_line(str(data[key])) for key, _ in QUESTIONS}
 
 
-def ask():
-    if not sys.stdin.isatty():
-        for _, question in QUESTIONS:
-            print(question)
-        sys.exit(2)
+def ask(batch=False):
+    # Some terminals report a tty for </dev/null; --non-interactive, the env, and EOF all mean batch.
+    batch = batch or os.environ.get("HARNESS_NONINTERACTIVE") == "1" or not sys.stdin.isatty()
     answers = {}
     for key, question in QUESTIONS:
         print(question)
+        if batch:
+            continue
         try:
             answers[key] = one_line(input("> "))
         except EOFError:
-            die("no answer")
+            print()
+            print("token-setup: no answer (input ended); running non-interactively", file=sys.stderr)
+            batch = True
+    if batch:
+        sys.exit(2)
     return answers
 
 
@@ -223,16 +234,16 @@ def place(path, content, dry, force, notes):
             notes.append(f"would write {path}")
             return
         if not bak.exists():
-            bak.write_text(old, encoding="utf-8")
+            write_lf(bak, old)
             notes.append(f"backed up {path.name} to {bak.name}")
-        path.write_text(content, encoding="utf-8")
+        write_lf(path, content)
         notes.append(f"wrote {path}")
         return
     if dry:
         notes.append(f"would write {path}")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+    write_lf(path, content)
     notes.append(f"wrote {path}")
 
 
@@ -291,12 +302,12 @@ def nested_agents_md(root):
 
 def list_nested_agents(root, notes):
     for path in nested_agents_md(root):
-        notes.append(f"nested AGENTS.md {path.relative_to(root)}")
+        notes.append(f"nested AGENTS.md {path.relative_to(root).as_posix()}")
 
 
 def write_nested_pointers(root, dry, notes):
     for path in nested_agents_md(root):
-        rel = path.relative_to(root)
+        rel = path.relative_to(root).as_posix()
         notes.append(f"nested AGENTS.md {rel} (left untouched)")
         claude = path.parent / "CLAUDE.md"
         if claude.exists() or claude.is_symlink():
@@ -304,7 +315,7 @@ def write_nested_pointers(root, dry, notes):
         if dry:
             notes.append(f"would write {claude}")
             continue
-        claude.write_text(CLAUDE_POINTER, encoding="utf-8")
+        write_lf(claude, CLAUDE_POINTER)
         notes.append(f"wrote {claude}")
 
 
@@ -316,7 +327,7 @@ def ensure_skill_bridge(root, dry, notes):
             notes.append(f"would write {readme}")
         else:
             agents.mkdir(parents=True, exist_ok=True)
-            readme.write_text(AGENTS_SKILLS_README, encoding="utf-8")
+            write_lf(readme, AGENTS_SKILLS_README)
             notes.append(f"wrote {readme}")
     claude = root / ".claude" / "skills"
     if not claude.exists() and not claude.is_symlink():
@@ -325,8 +336,14 @@ def ensure_skill_bridge(root, dry, notes):
             notes.append(f"would link {claude} -> {target}")
         else:
             claude.parent.mkdir(parents=True, exist_ok=True)
-            claude.symlink_to(target)
-            notes.append(f"linked {claude} -> {target}")
+            try:
+                claude.symlink_to(target)
+                notes.append(f"linked {claude} -> {target}")
+            except OSError:  # Windows without symlink privilege
+                if os.name != "nt":
+                    raise
+                shutil.copytree(agents, claude)
+                notes.append(f"copied {agents} to {claude} (symlinks unavailable)")
 
 
 def write_map(root, dry, force, notes):
@@ -348,7 +365,7 @@ def write_map(root, dry, force, notes):
             return
         bak = dest.parent / (dest.name + ".bak")
         if not bak.exists():
-            bak.write_text(dest.read_text(encoding="utf-8"), encoding="utf-8")
+            write_lf(bak, dest.read_text(encoding="utf-8"))
             notes.append(f"backed up {dest.name} to {bak.name}")
         elif not force:
             die(f"refusing to overwrite {dest}; {bak.name} already exists (pass --force)")
@@ -369,6 +386,8 @@ def main(argv):
     parser.add_argument("--dry-run", action="store_true", help="print actions and write nothing")
     parser.add_argument("--check", action="store_true", help="list nested AGENTS.md and write nothing")
     parser.add_argument("--force", action="store_true", help="overwrite even when a .bak already exists")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="never prompt; without --answers print the questions and exit 2 (also HARNESS_NONINTERACTIVE=1)")
     args = parser.parse_args(argv)
     root = Path(args.project).expanduser().resolve()
     if not root.is_dir():
@@ -383,7 +402,7 @@ def main(argv):
             for note in notes:
                 print(f"token-setup: {note}", file=sys.stderr)
             return 0
-    answers = read_answers(args.answers) if args.answers else ask()
+    answers = read_answers(args.answers) if args.answers else ask(args.non_interactive)
     agents = render_agents(root, answers)
     count = len(agents.splitlines())
     if count > MAX_LINES:

@@ -44,7 +44,7 @@ EOF
 empty_jobs="$tmp/empty-jobs"
 mkdir -p "$empty_jobs"
 : >"$tmp/empty-findings.log"
-empty_out=$(bash "$HEALTH" --jobs "$empty_jobs" --findings "$tmp/empty-findings.log" --config "$tmp/mild.json")
+empty_out=$(bash "$HEALTH" --jobs "$empty_jobs" --findings "$tmp/empty-findings.log" --config "$tmp/mild.json" | tr -d '\r')
 cat >"$tmp/empty-expect.txt" <<'EOF'
 entropy: 1.000 ok
 error propagation: 0.000 ok
@@ -119,8 +119,8 @@ fp() {
   find "$1" -type f -print | sort | while IFS= read -r file; do cksum "$file"; done
 }
 before=$(fp "$tmp/jobs"; cksum "$tmp/findings.log")
-health=$(bash "$HEALTH" --jobs "$tmp/jobs" --findings "$tmp/findings.log" --config "$tmp/strict.json")
-again=$(bash "$HEALTH" --jobs "$tmp/jobs" --findings "$tmp/findings.log" --config "$tmp/strict.json")
+health=$(bash "$HEALTH" --jobs "$tmp/jobs" --findings "$tmp/findings.log" --config "$tmp/strict.json" | tr -d '\r')
+again=$(bash "$HEALTH" --jobs "$tmp/jobs" --findings "$tmp/findings.log" --config "$tmp/strict.json" | tr -d '\r')
 after=$(fp "$tmp/jobs"; cksum "$tmp/findings.log")
 [[ "$before" == "$after" ]] || fail "swarm-health wrote the fixture"
 [[ "$health" == "$again" ]] || fail "swarm-health is not deterministic"
@@ -154,18 +154,19 @@ pass "swarm-worker findings count as parallel workers"
 cat >"$tmp/explore.json" <<'EOF'
 {"exploration": 0}
 EOF
-[[ "$(bash "$HEALTH" --config "$tmp/explore.json" --require-hypotheses 5)" == "1" ]] || fail "exploration 0"
+hyp() { bash "$HEALTH" --config "$tmp/explore.json" --require-hypotheses "$1" | tr -d '\r'; }
+[[ "$(hyp 5)" == "1" ]] || fail "exploration 0"
 python3 - "$tmp/explore.json" '1' <<'PY'
 import json, sys
 json.dump({"exploration": float(sys.argv[2])}, open(sys.argv[1], "w"))
 PY
-[[ "$(bash "$HEALTH" --config "$tmp/explore.json" --require-hypotheses 5)" == "5" ]] || fail "exploration 1"
+[[ "$(hyp 5)" == "5" ]] || fail "exploration 1"
 python3 - "$tmp/explore.json" <<'PY'
 import json, sys
 json.dump({"exploration": 0.5}, open(sys.argv[1], "w"))
 PY
-[[ "$(bash "$HEALTH" --config "$tmp/explore.json" --require-hypotheses 5)" == "3" ]] || fail "exploration 0.5 of 5"
-[[ "$(bash "$HEALTH" --config "$tmp/explore.json" --require-hypotheses 1)" == "1" ]] || fail "exploration 0.5 of 1"
+[[ "$(hyp 5)" == "3" ]] || fail "exploration 0.5 of 5"
+[[ "$(hyp 1)" == "1" ]] || fail "exploration 0.5 of 1"
 python3 - "$tmp/explore.json" <<'PY'
 import json, sys
 json.dump({"exploration": 1.1}, open(sys.argv[1], "w"))
@@ -331,7 +332,10 @@ git -C "$replay_repo" add README
 git -C "$replay_repo" commit -m "fixture" >/dev/null
 head_before=$(git -C "$replay_repo" rev-parse HEAD)
 replay_path=$(bash "$REPLAY" --date 2026-11-22 --jobs "$replay_repo/factory/jobs" --findings "$replay_repo/findings.log" --out "$replay_repo/.harness/replay" --promote "$HARNESS/factory/promote-lessons.sh")
-[[ "$replay_path" == "$replay_repo/.harness/replay/2026-11-22.md" ]] || fail "replay path: $replay_path"
+replay_path=${replay_path//$'\r'/}
+replay_path=${replay_path//\\//}
+if command -v cygpath >/dev/null 2>&1; then replay_path=$(cygpath -u "$replay_path"); fi
+[[ "$replay_path" -ef "$replay_repo/.harness/replay/2026-11-22.md" ]] || fail "replay path: $replay_path"
 report=$(cat "$replay_path")
 grep -q 'Proposals only' <<<"$report" || fail "replay is not proposals only"
 grep -q 'factory:needs-human' <<<"$report" || fail "replay missing factory:needs-human"
@@ -348,6 +352,9 @@ sum_after=$(cksum "$replay_repo/findings.log")
 [[ -z "$(git -C "$replay_repo" log --merges --format=%H)" ]] || fail "replay created a merge"
 [[ -z "$(git -C "$replay_repo" remote)" ]] || fail "replay added a remote"
 routine_path=$(bash "$REPLAY" --routine --date 2026-11-22 --jobs "$replay_repo/factory/jobs" --findings "$replay_repo/findings.log" --out "$tmp/routine-out" --promote "$HARNESS/factory/promote-lessons.sh")
+routine_path=${routine_path//$'\r'/}
+routine_path=${routine_path//\\//}
+if command -v cygpath >/dev/null 2>&1; then routine_path=$(cygpath -u "$routine_path"); fi
 grep -q 'Invoked: routine' "$routine_path" || fail "routine flag was ignored"
 [[ "$(git -C "$replay_repo" rev-parse HEAD)" == "$head_before" ]] || fail "routine replay made a commit"
 pass "replay writes a proposal and does not merge"
@@ -389,9 +396,9 @@ cat >"$tmp/packs.json" <<'EOF'
   }
 }
 EOF
-tie=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "color the widget")
+tie=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "color the widget" | tr -d '\r')
 grep -q '^selected: zebra$' <<<"$tie" || fail "pack did not win the tie: $tie"
-plain=$(python3 "$PICK" --text --skills-dir "$skill_dir" "color the widget")
+plain=$(python3 "$PICK" --text --skills-dir "$skill_dir" "color the widget" | tr -d '\r')
 grep -q '^selected: alpha$' <<<"$plain" || fail "without a pack alpha should win the tie: $plain"
 cat >"$skill_dir/alpha/SKILL.md" <<'EOF'
 ---
@@ -407,13 +414,13 @@ description: notes
 ---
 # Zebra
 EOF
-domain=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "color work paint")
+domain=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "color work paint" | tr -d '\r')
 grep -q '^selected: zebra$' <<<"$domain" || fail "named domain did not prefer the pack: $domain"
-bare=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "paint")
+bare=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "paint" | tr -d '\r')
 grep -q '^selected: alpha$' <<<"$bare" || fail "pack overrode a better match: $bare"
-signal=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "failing test")
+signal=$(python3 "$PICK" --text --skills-dir "$skill_dir" --packs "$tmp/packs.json" "failing test" | tr -d '\r')
 grep -q '^selected: tdd$' <<<"$signal" || fail "pack overrode the failing-test signal: $signal"
-real=$(python3 "$PICK" --text "test-first bugfix with a failing test")
+real=$(python3 "$PICK" --text "test-first bugfix with a failing test" | tr -d '\r')
 grep -q '^selected: tdd$' <<<"$real" || fail "real tree no longer selects tdd: $real"
 pass "pick-skill prefers the active pack and keeps strong matches"
 

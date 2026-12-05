@@ -19,7 +19,7 @@ pass "token-setup and map_repo compile; template and scripts copy match"
 empty="$tmp/empty"
 mkdir -p "$empty"
 set +e
-q_out=$(python3 "$SETUP" --project "$empty" </dev/null 2>"$tmp/q.err")
+q_out=$(python3 "$SETUP" --project "$empty" --non-interactive </dev/null 2>"$tmp/q.err")
 q_code=$?
 set -e
 [[ "$q_code" -ne 0 ]] || fail "no-tty token-setup exited 0"
@@ -34,6 +34,19 @@ do
   grep -F -q "$question" <<<"$q_out" || fail "missing question: $question"
 done
 [[ $(grep -c '?' <<<"$q_out") -eq 5 ]] || fail "expected exactly 5 questions: $q_out"
+# Plain </dev/null with no flag or env. Off Windows only: Git Bash can report it as a tty.
+case "$(uname -s)" in
+  MSYS*|MINGW*|CYGWIN*) ;;
+  *)
+    set +e
+    plain_out=$(HARNESS_NONINTERACTIVE= python3 "$SETUP" --project "$empty" </dev/null 2>/dev/null)
+    plain_code=$?
+    set -e
+    [[ "$plain_code" -eq 2 ]] || fail "plain no-tty token-setup exit $plain_code"
+    [[ ! -e "$empty/AGENTS.md" ]] || fail "plain no-tty token-setup wrote AGENTS.md"
+    [[ "$plain_out" == "$q_out" ]] || fail "plain no-tty output differs from --non-interactive: $plain_out"
+    ;;
+esac
 pass "no TTY and no answers prints 5 questions and writes nothing"
 
 proj="$tmp/poster"
@@ -89,9 +102,15 @@ grep -q 'not verified locally' "$tmp/run1.err" || fail "gemini was not marked un
 grep -q 'grok \[permission\] deny syntax not confirmed' "$tmp/run1.err" || fail "grok skip not reported"
 grep -q 'codex ignore mechanism not confirmed' "$tmp/run1.err" || fail "codex skip not reported"
 [[ -f "$proj/.agents/skills/README.md" ]] || fail "missing .agents/skills README"
-[[ -L "$proj/.claude/skills" ]] || fail ".claude/skills is not a link"
-[[ "$(python3 -c 'import os,sys; print(os.readlink(sys.argv[1]))' "$proj/.claude/skills")" == "../.agents/skills" ]] \
-  || fail ".claude/skills does not point at .agents/skills"
+if [[ -L "$proj/.claude/skills" ]]; then
+  link=$(python3 -c 'import os,sys; print(os.readlink(sys.argv[1]))' "$proj/.claude/skills")
+  link=${link//$'\r'/}
+  [[ "${link//\\//}" == "../.agents/skills" ]] || fail ".claude/skills does not point at .agents/skills"
+else
+  # No symlink privilege (Windows): token-setup copies the folder instead.
+  case "$(uname -s)" in MSYS*|MINGW*|CYGWIN*) ;; *) fail ".claude/skills is not a link" ;; esac
+  [[ -f "$proj/.claude/skills/README.md" ]] || fail ".claude/skills is neither a link nor a copy"
+fi
 pass "answers render one context file, pointers, ignores, and a map"
 
 python3 "$SETUP" --project "$proj" --answers "$tmp/answers.json" >"$tmp/run2.out" 2>"$tmp/run2.err"
