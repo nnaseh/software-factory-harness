@@ -36,8 +36,8 @@ import re, sys
 from pathlib import Path
 root, text, selected, query = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4].lower()
 names = [p.name for p in (root / "skills").iterdir() if (p / "SKILL.md").is_file()]
-if len(names) < 58:
-    raise SystemExit(f"expected at least 58 skills, found {len(names)}")
+if len(names) != 19:
+    raise SystemExit(f"expected 19 skills, found {len(names)}")
 mentioned = [name for name in names if re.search(rf"(?<![A-Za-z0-9-]){re.escape(name)}(?![A-Za-z0-9-])", text)]
 allowed = {"factory-mode", selected}
 extra = [
@@ -55,19 +55,22 @@ PY
 
 expect_skill tdd "test-first bugfix with a failing test"
 expect_skill blast-radius "diff risk of this change"
-expect_skill create-verification-skill "runtime proof for the screen"
+expect_skill runtime-proof "runtime proof for the screen"
 expect_skill interrogate "adversarial review of the change"
 expect_skill architect "module and API boundaries"
-expect_skill archify "draw an architecture diagram"
-expect_skill archify "document the approval workflow"
-expect_skill typescript-best-practices "edit src/Button.tsx"
-expect_skill correct "repeated mistakes in this repo"
-expect_skill principle-boundary-discipline --step reviewer-security "review the change"
-expect_skill principle-boundary-discipline --step reviewer-security "Fix bug in login.ts token check"
+expect_skill architect "draw an architecture diagram"
+expect_skill architect "document the approval workflow"
+expect_skill typescript-practices "edit src/Button.tsx"
+expect_skill repeated-mistakes "repeated mistakes in this repo"
+expect_skill workspace-architect "design a workspace stage contract in CONTEXT.md"
+expect_skill boundary-review --step reviewer-security "review the change"
+expect_skill boundary-review --step reviewer-security "Fix bug in login.ts token check"
 expect_skill tdd --step builder "Fix the CI workflow cache key"
 expect_skill tdd --step builder "draw an architecture diagram"
-expect_skill principle-boundary-discipline --step reviewer-security "use the tdd skill"
-expect_skill factory-setup "configure factory-setup models"
+expect_skill boundary-review --step reviewer-security "use the tdd skill"
+expect_skill attack-the-premise --step intake "review the change"
+expect_skill experience-review --step reviewer-ui "review the change"
+expect_skill prove-it-works --step approver "review the change"
 pass "pick-skill selects factory-mode plus one specialist"
 
 generic=$(python3 "$PICK" --json "add a settings page")
@@ -76,7 +79,7 @@ import json, sys
 data = json.loads(sys.argv[1])
 assert set(data) == {"base", "selected", "path", "reason"}, data
 assert data["base"] == "factory-mode"
-assert data["selected"] not in {"factory-mode", "factory-setup", "factory-help"}, data
+assert data["selected"] != "factory-mode", data
 assert data["path"] == f"skills/{data['selected']}/SKILL.md"
 assert data["path"].count("skills/") == 1
 PY
@@ -98,9 +101,6 @@ for agent in builder intake spec-writer approver verifier reviewer-code reviewer
   grep -q 'pick-skill' "$file" || fail "$agent missing pick-skill"
   grep -q 'slice-context' "$file" || fail "$agent missing slice-context"
   grep -q 'Do not load any other skill' "$file" || fail "$agent can still load every skill"
-  if grep -q 'skills/principle-' "$file"; then
-    fail "$agent still points at principle skills"
-  fi
 done
 for role in explorer implementer reviewer verifier; do
   file="$HARNESS/manager/roles/$role.md"

@@ -12,9 +12,9 @@ There is one copy of each skill. `.agents/skills/<name>` is the tool-neutral lin
 | `engineering-change` | Manager for an explicit baseline change | Preserve the baseline, assess impact, delegate, compare, and record acceptance. |
 
 Load each skill from its `SKILL.md` in this harness.
-FreeCAD, OpenFOAM, KiCad, Blender, and project-specific skills remain deferred.
+Domain tools and project-specific skills remain deferred.
 
-`install.sh` copies the `skills/` tree into the target and keeps the relative symlinks, by hand, one repo at a time. It does not write a second copy of a skill. Credit for the bundled tree is in `skills/CREDITS.md`.
+`install.sh` copies the `skills/` tree into the target and keeps the relative symlinks, by hand, one repo at a time. It does not write a second copy of a skill.
 
 ## Install or adopt in an active project
 
@@ -64,6 +64,3 @@ During the adapter's bounded qualification, ask the worker to identify the skill
 path and one applicable evidence rule alongside its observed file fact. Check the
 actual result; successful parsing or copying alone does not prove loading.
 
-Provider references checked 2026-10-31: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
-[Claude skills](https://code.claude.com/docs/en/skills), and
-[Claude skill preloading](https://code.claude.com/docs/en/sub-agents#preload-skills-into-subagents).

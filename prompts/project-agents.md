@@ -1,13 +1,13 @@
 # Project instructions
 
-Read `skills/factory-mode/SKILL.md` and `skills/factory-mode/worker.md` first. If `skills/` is not in this repo, read the same files at `.claude/skills/factory-mode/`. Match the task to a playbook in `skills/factory-mode/playbooks/`. Read each `skills/principle-*` skill you apply.
+Read `skills/factory-mode/SKILL.md` and `skills/factory-mode/worker.md` first. If `skills/` is not in this repo, read the same files at `.claude/skills/factory-mode/`. Match the task to a playbook in `skills/factory-mode/playbooks/`. Run `factory/bin/pick-skill` and read only that skill.
 
 ## Where a rule goes
 
 1. Remove the mistake with an API, structure, or refactor.
 2. Catch it with a deterministic check: lint, types, a test, or `.harness/banned-patterns.tsv`. The shared gate is `factory/checks.sh`.
-3. Verify behavior at runtime. `.harness/feature-map.md` names how a user reaches the feature, the command that exercises it, and the proof file. `skills/create-verification-skill` turns that row into a durable check.
-4. Prose in this file last. Use `skills/correct` when the same correction repeats.
+3. Verify behavior at runtime. `.harness/feature-map.md` names how a user reaches the feature, the command that exercises it, and the proof file. `skills/runtime-proof` turns that row into a durable check.
+4. Prose in this file last. Use `skills/repeated-mistakes` when the same correction repeats.
 
 ## Issue loop
 

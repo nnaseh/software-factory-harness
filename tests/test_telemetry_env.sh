@@ -33,7 +33,7 @@ text = (root / "factory/GUARDRAILS.md").read_text(encoding="utf-8")
 start = text.find("## Telemetry")
 assert start != -1, "GUARDRAILS.md has no Telemetry section"
 section = text[start:]
-for name in ("Claude Code", "Grok CLI", "Codex", "agy", "RTK", "Ollama", "langextract", "Serena"):
+for name in ("Claude Code", "Grok CLI", "Codex", "agy", "RTK", "Ollama"):
     assert name in section, name
 assert "Env vars are what is effective" in section
 assert "~/.grok/config.toml" in section

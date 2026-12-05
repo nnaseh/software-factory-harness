@@ -2,13 +2,12 @@
 """Ground structured extracts in a local text file. Stdlib by default.
 
 Default model transport is Ollama on localhost. A non-localhost URL is refused.
---backend langextract is used only when that flag is passed and the import works.
+Backends are ollama and fake.
 """
 
 import argparse
 import json
 import os
-import re
 import sys
 import urllib.error
 import urllib.request
@@ -17,12 +16,6 @@ from urllib.parse import urlparse
 
 DEFAULT_URL = "http://localhost:11434/api/chat"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
-# Names that select a hosted langextract provider. This backend refuses them.
-CLOUD_MODEL = re.compile(r"gemini|gpt-|openai|vertex|claude|palm|anthropic", re.IGNORECASE)
-LANGEXTRACT_INSTALL = (
-    "extract: langextract is not installed. The owner can install it outside the harness "
-    "with: python3 -m pip install langextract. The harness does not install it."
-)
 
 
 def die(msg, code=1):
@@ -158,64 +151,6 @@ def ollama_items(source, spec, model, url, post=post_json):
     return parse_model_json(message["content"])
 
 
-def ollama_origin(url):
-    """Server origin for a localhost Ollama URL. The path is not forwarded."""
-    refused = refuse_nonlocal(url)
-    parsed = urlparse(refused)
-    host = parsed.hostname or ""
-    if ":" in host:
-        host = f"[{host}]"
-    port = f":{parsed.port}" if parsed.port else ""
-    return f"{parsed.scheme}://{host}{port}"
-
-
-def langextract_items(source, spec, model, url):
-    if not isinstance(model, str) or not model.strip() or CLOUD_MODEL.search(model):
-        die("langextract backend is local Ollama only")
-    origin = ollama_origin(url)
-    try:
-        import langextract as lx
-    except ImportError:
-        die(LANGEXTRACT_INSTALL)
-    examples = []
-    for example in spec.get("examples") or []:
-        extracted = []
-        for item in example.get("extractions") or []:
-            extracted.append(lx.data.Extraction(
-                extraction_class=item.get("extraction_class") or "",
-                extraction_text=item.get("extraction_text") or "",
-            ))
-        examples.append(lx.data.ExampleData(text=example.get("text") or "", extractions=extracted))
-    try:
-        result = lx.extract(
-            text_or_documents=source,
-            prompt_description=spec.get("prompt_description") or "",
-            examples=examples,
-            config=lx.factory.ModelConfig(
-                model_id=model,
-                provider="OllamaLanguageModel",
-                provider_kwargs={"model_url": origin},
-            ),
-        )
-    except Exception as exc:
-        die(f"langextract failed: {exc}")
-    docs = result if isinstance(result, list) else [result]
-    items = []
-    for doc in docs:
-        found = getattr(doc, "extractions", None)
-        if found is None and isinstance(doc, dict):
-            found = doc.get("extractions")
-        for item in found or []:
-            if isinstance(item, dict):
-                items.append(item)
-            else:
-                items.append({
-                    "extraction_class": getattr(item, "extraction_class", ""),
-                    "extraction_text": getattr(item, "extraction_text", ""),
-                })
-    return items
-
-
 def fake_items(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -233,10 +168,6 @@ def extract(source, spec, backend, model, url, post=post_json, fake_path=None):
         if not fake_path:
             die("fake backend needs --response")
         items = fake_items(fake_path)
-    elif backend == "langextract":
-        if not model:
-            die("set --model or HARNESS_EXTRACT_MODEL")
-        items = langextract_items(source, spec, model, url)
     elif backend == "ollama":
         if not model:
             die("set --model or HARNESS_EXTRACT_MODEL")
@@ -251,7 +182,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--text", required=True, type=Path)
     parser.add_argument("--spec", required=True, type=Path)
-    parser.add_argument("--backend", choices=("ollama", "fake", "langextract"), default="ollama")
+    parser.add_argument("--backend", choices=("ollama", "fake"), default="ollama")
     parser.add_argument("--model", default=os.environ.get("HARNESS_EXTRACT_MODEL"))
     parser.add_argument("--transport", default=DEFAULT_URL)
     parser.add_argument("--response", type=Path, help="JSON payload for --backend fake")
@@ -261,7 +192,7 @@ def main(argv):
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         die(str(exc))
-    if args.backend in {"ollama", "langextract"}:
+    if args.backend == "ollama":
         refuse_nonlocal(args.transport)
     result = extract(
         source,

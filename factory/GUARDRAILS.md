@@ -16,7 +16,7 @@ These rules apply to every factory job.
 - Back up an installed app before replacing it. Delete nothing without the owner's OK.
 - A merge onto `main` or `master` uses `git merge --no-ff`.
 - `install.sh` is manual, one private repo at a time, and it does not push.
-- Rule order: remove the mistake with an API, structure, or refactor first; catch it with lint, types, a test, or `.harness/banned-patterns.tsv`. `factory/checks.sh` runs `factory/check-patterns.sh` and is the shared gate. Verify it at runtime. `.harness/feature-map.md` names the user path, the command, and the proof file. `skills/create-verification-skill` makes that check durable. Prose last. `skills/correct` and `factory/promote-lessons.sh` turn a repeated finding into a check.
+- Rule order: remove the mistake with an API, structure, or refactor first; catch it with lint, types, a test, or `.harness/banned-patterns.tsv`. `factory/checks.sh` runs `factory/check-patterns.sh` and is the shared gate. Verify it at runtime. `.harness/feature-map.md` names the user path, the command, and the proof file. `skills/runtime-proof` makes that check durable. Prose last. `skills/repeated-mistakes` and `factory/promote-lessons.sh` turn a repeated finding into a check.
 - `.claude/hooks/stop-verify.sh` runs the same command as the gate. It skips a turn with no tracked changes and no untracked files against HEAD. A failed check still blocks on the next stop.
 - `manager/roles/explorer.md`, `manager/roles/implementer.md`, `manager/roles/reviewer.md`, and `manager/roles/verifier.md` coordinate work. They do not merge and they do not replace the issue loop. `manager/HARNESS.md` holds the shared permission rules. The verifier sees only `round-N/verifier-input/` (spec, diff, test output). `factory/bin/job` refuses the approver unless `round-N/verifier.md` is `VERIFIER: PASS` for this HEAD. `VERIFIER_BY` must differ from the builder name when that name is on the job; the field is a label, not authentication.
 - `skills/factory` is the plug-in for GitHub issues labeled `factory`. It routes through `factory/bin/job`, `factory/bin/route`, `factory/bin/gate`, and `factory/config.json`. Agents read `skills/factory-mode/worker.md` and the playbook for their step. The owner merges a pull request labeled `factory:needs-human`.
@@ -36,8 +36,6 @@ The shipped project template `.claude/settings.json` has a Claude Code `env` blo
 | agy | Owner turns Enable Telemetry off once in interactive `agy /config`. No settings file is written. `--disable_telemetry` is not used. | Google account, owner action. `factory/config.json` has no agy worker. | UNVERIFIED. agy stays off by default until the owner confirms the toggle. |
 | RTK | `RTK_TELEMETRY_DISABLED=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. RTK telemetry is opt-in and off by default. |
 | Ollama | `OLLAMA_NO_CLOUD=1` | `TELEMETRY_OFF` in swarm `child_env`. | DOCUMENTED; asserted by test_telemetry_env. This disables cloud features only. Ollama has no documented telemetry switch. `OLLAMA_NO_CLOUD` does not disable update checks of the desktop app. |
-| langextract | None found. | Not set. | UNVERIFIED/FLAG. No documented telemetry switch or opt-out. |
-| Serena | Not used. | Not set. | Not used in this repo. |
 
 `install.sh` has no settings handling. It does not open `.claude/settings.json` or `.grok/config.toml`, and it does not merge telemetry keys into an existing file. It copies the harness `.claude` and `.grok` trees into the target after a backup, which replaces same-named files. This repo has no install.sh test harness, so this pass does not add one.
 
@@ -45,7 +43,7 @@ The shipped project template `.claude/settings.json` has a Claude Code `env` blo
 
 Grok CLI official docs do not read `.cursorignore` or `.cursorindexingignore`. The documented control is `[tools] respect_gitignore = true` in the user config (`~/.grok/config.toml`) or env `GROK_RESPECT_GITIGNORE=1`. A project `.grok/config.toml` only contributes `[mcp_servers]`, `[plugins]`, and `[permission]`. A `.grokignore` file appears in a third-party blog and is not documented, so this harness does not write one. Swarm sets `GROK_RESPECT_GITIGNORE=1` in `WORKER_ENV` for every worker.
 
-Codex `.codexignore` is described only by third-party blogs. The official mechanism is permission-profile deny rules (beta, developers.openai.com/codex/permissions). That is not confirmed enough to write a Codex ignore file.
+Codex `.codexignore` is described only by third-party blogs. The official mechanism is permission-profile deny rules (beta). That is not confirmed enough to write a Codex ignore file.
 
 Grok and Codex ignore files are not written because the syntax is not officially documented or not applicable. Documented alternatives: Grok gitignore via env/`~/.grok/config.toml`; Codex permission-profile deny rules. The owner can approve a later file if official docs land.
 

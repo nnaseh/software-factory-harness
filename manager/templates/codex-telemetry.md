@@ -10,4 +10,4 @@ Documented CLI form. Not live-tested:
 
 Project-level `.codex/config.toml` cannot set `otel` (documented). A user-level config or these `-c` flags are required. This package does not write user-level config.
 
-Status: documented, not live-tested. Named sources: learn.chatgpt.com config-advanced/config-sample, and codex-rs types.rs.
+Status: documented, not live-tested.

@@ -7,13 +7,15 @@
         "tdd",
         "architect",
         "blast-radius",
-        "correct",
-        "create-verification-skill",
+        "repeated-mistakes",
+        "runtime-proof",
         "interrogate",
-        "typescript-best-practices",
-        "principle-boundary-discipline",
-        "principle-prove-it-works",
-        "figure-it-out"
+        "typescript-practices",
+        "boundary-review",
+        "prove-it-works",
+        "attack-the-premise",
+        "experience-review",
+        "workspace-architect"
       ],
       "checks": [
         "factory/checks.sh",
@@ -28,11 +30,8 @@
     "verification": {
       "domain": "runtime verification",
       "skills": [
-        "create-verification-skill",
-        "maintain-verification-skill",
-        "create-formal-verification-skill",
-        "maintain-formal-verification-skill",
-        "principle-prove-it-works"
+        "runtime-proof",
+        "prove-it-works"
       ],
       "checks": [
         "factory/check-proof.sh"
@@ -44,10 +43,7 @@
     "swarm": {
       "domain": "parallel attempts",
       "skills": [
-        "swarm",
-        "arena",
-        "interrogate",
-        "figure-it-out"
+        "interrogate"
       ],
       "checks": [
         "factory/swarm-health.sh",

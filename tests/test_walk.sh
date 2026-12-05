@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Walk test: AGENTS.md and CONTEXT.md contracts must resolve in an ICM workspace.
+# Walk check: AGENTS.md and CONTEXT.md contracts in a staged workspace.
 set -euo pipefail
 
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
@@ -9,32 +9,35 @@ export PYTHONDONTWRITEBYTECODE=1
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
 
-[[ -x "$WALK" ]] || fail "factory/check-walk.sh is missing or not executable"
-[[ -f "$HARNESS/skills/icm-architect/scripts/links.py" ]] || fail "vendored links.py is missing"
-[[ -f "$HARNESS/skills/icm-architect/LICENSE" ]] || fail "vendored LICENSE is missing"
-grep -q 'MIT License' "$HARNESS/skills/icm-architect/LICENSE" || fail "LICENSE is not MIT"
-grep -q '8bc2f5610d3843b3ffa31a142effe6b6337fef3c' "$HARNESS/skills/CREDITS.md" || fail "CREDITS.md missing pin SHA"
-grep -q 'github.com/RinDig/icm-architect' "$HARNESS/skills/CREDITS.md" || fail "CREDITS.md missing upstream URL"
-grep -q 'pending' "$HARNESS/skills/CREDITS.md" || fail "CREDITS.md should note the pending fork"
+[[ -f "$WALK" ]] || fail "factory/check-walk.sh is missing"
+bash -n "$WALK"
 
 tmp=$(mktemp -d /tmp/factory-harness-walk.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
 ok="$tmp/ok"
-mkdir -p "$ok/01_plan" "$ok/_shared"
+mkdir -p "$ok/01-plan" "$ok/_shared"
 cat >"$ok/AGENTS.md" <<'MD'
-# walk-ok
+# Walk ok
 
-Start at [plan](01_plan/CONTEXT.md).
+Start at [plan](01-plan/CONTEXT.md).
+
+@01-plan/CONTEXT.md
 MD
-cat >"$ok/01_plan/CONTEXT.md" <<'MD'
-# plan
+cat >"$ok/01-plan/CONTEXT.md" <<'MD'
+# Plan
 
 ## Inputs
-- Reference (every run): `_shared/rules.md`
+
+- Reference (every run): `../_shared/rules.md`
+
+## Process
+
+1. Read the rules.
 
 ## Outputs
-- `note.md` -> `output/`
+
+- `later/`
 MD
 printf '# rules\n' >"$ok/_shared/rules.md"
 
@@ -43,23 +46,30 @@ ok_out=$(bash "$WALK" "$ok" 2>&1)
 ok_code=$?
 set -e
 [[ "$ok_code" -eq 0 ]] || fail "good workspace failed: $ok_out"
-pass "good AGENTS.md and CONTEXT.md contracts pass"
+printf '%s\n' "$ok_out" | grep -q 'later/' || fail "missing output dir was not a warning: $ok_out"
+printf '%s\n' "$ok_out" | grep -q 'warning' || fail "missing output dir was not a warning: $ok_out"
+if printf '%s\n' "$ok_out" | grep -q 'missing link'; then
+  fail "good workspace reported a broken link: $ok_out"
+fi
+pass "good workspace passes and warns on a future output directory"
 
 broken="$tmp/broken"
-mkdir -p "$broken/01_plan"
+mkdir -p "$broken/01-plan"
 cat >"$broken/AGENTS.md" <<'MD'
-# walk-broken
+# Walk broken
 
-Start at [plan](01_plan/CONTEXT.md).
+Start at [plan](01-plan/CONTEXT.md).
 MD
-cat >"$broken/01_plan/CONTEXT.md" <<'MD'
-# plan
+cat >"$broken/01-plan/CONTEXT.md" <<'MD'
+# Plan
 
-See also [missing](../no-such.md).
+See [missing](../no-such.md).
 
 ## Inputs
-- Reference (every run): `_shared/rules.md`
+
+- Reference (every run): `../rules.md`
 MD
+printf '# rules\n' >"$broken/rules.md"
 
 set +e
 bad_out=$(bash "$WALK" "$broken" 2>&1)
@@ -67,7 +77,7 @@ bad_code=$?
 set -e
 [[ "$bad_code" -ne 0 ]] || fail "broken link was accepted: $bad_out"
 printf '%s\n' "$bad_out" | grep -q 'no-such.md' || fail "broken run did not name the missing path: $bad_out"
-pass "broken CONTEXT.md link fails"
+pass "broken link fails and names the path"
 
 empty="$tmp/empty"
 mkdir -p "$empty"
@@ -77,7 +87,18 @@ miss_out=$(bash "$WALK" "$empty" 2>&1)
 miss_code=$?
 set -e
 [[ "$miss_code" -ne 0 ]] || fail "missing AGENTS.md was accepted: $miss_out"
-printf '%s\n' "$miss_out" | grep -q 'AGENTS.md is missing' || fail "missing AGENTS.md message wrong: $miss_out"
+printf '%s\n' "$miss_out" | grep -q 'AGENTS.md is missing' || fail "missing AGENTS.md message: $miss_out"
 pass "missing AGENTS.md fails"
+
+sample="$tmp/sample"
+mkdir -p "$sample"
+cp -R "$HARNESS/skills/workspace-architect/templates/." "$sample/"
+set +e
+sample_out=$(bash "$WALK" "$sample" 2>&1)
+sample_code=$?
+set -e
+[[ "$sample_code" -eq 0 ]] || fail "template sample failed: $sample_out"
+[[ -z "$sample_out" ]] || fail "template sample printed: $sample_out"
+pass "workspace template sample passes"
 
 echo "ALL PASS"
