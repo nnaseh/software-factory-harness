@@ -4,10 +4,3 @@
 # Narrow allow rules stop prompts for the routine verification commands this repo uses.
 # deny rules from the user config still win.
 # allow = ["Bash(bash factory/checks.sh*)", "Bash(python3 tools/verify_manager.py*)", "Bash(python3 tools/verify_harness.py*)"]
-
-# Telemetry off (documented: xai-org/grok-build user guide 05-configuration.md).
-[features]
-telemetry = false
-
-[telemetry]
-trace_upload = false
