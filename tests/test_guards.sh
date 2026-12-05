@@ -48,9 +48,13 @@ assert cfg["auto_merge"] is False, cfg.get("auto_merge")
 assert cfg["human_merge_required"] is True
 assert cfg["labels"]["needs_human"] == "factory:needs-human"
 assert "merge_method" not in cfg, cfg.get("merge_method")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root / "factory/bin"))
+from portable import follow  # core.symlinks=false leaves the skill links as text files
+skill_path = follow(root / ".claude/skills/factory/SKILL.md")
 files = [
     root / ".claude/agents/approver.md",
-    root / ".claude/skills/factory/SKILL.md",
+    skill_path,
     root / "factory/bin/job",
     root / "factory/GUARDRAILS.md",
     root / "factory/config.json",
@@ -64,7 +68,7 @@ for path in files:
 approver = (root / ".claude/agents/approver.md").read_text()
 assert "ESCALATE" in approver
 assert "APPROVE" not in approver
-skill = (root / ".claude/skills/factory/SKILL.md").read_text()
+skill = skill_path.read_text()
 assert "never merges" in skill
 print("approver has no auto-merge; factory:needs-human is required")
 PY

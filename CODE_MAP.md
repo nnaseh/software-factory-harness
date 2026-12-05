@@ -38,6 +38,15 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - doc: Small cross-platform helpers for the factory scripts.
 - def lock_exclusive(f)
   doc: Block until this process holds an exclusive lock on open file `f`.
+- def follow(path)
+  doc: `path` with git's text-file link stand-ins followed.
+- def symlinks_off(path)
+  doc: True when the git checkout holding `path` has core.symlinks=false.
+- def text_links(root)
+  doc: [(link, real target)] for tracked links (mode 120000) checked out as plain files.
+- def materialize(root)
+  doc: Replace each text stand-in under `root` with a real copy of its target.
+- def main(argv)
 
 ## factory/check-instruction-files.sh
 - die()
@@ -375,6 +384,21 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - pass()
 - bare()
 
+## tests/test_portable_win.py
+- doc: Windows portability that runs on every OS: token-setup batch detection and git text-file links.
+- def load_token_setup()
+- class FakeTTY
+  doc: stdin that claims to be a terminal, as Git Bash reports for </dev/null.
+- def isatty(self)
+- def run_ask(ts, feed, batch=False)
+- def token_setup_batch()
+- def git(repo, *args, data=None)
+- def text_link(repo, rel, target)
+  doc: Track `rel` as a link (mode 120000) and check it out the way core.symlinks=false does.
+- def new_repo(tmp, name)
+- def quiet_main(argv)
+- def materializer()
+
 ## tests/test_promote.sh
 - fail()
 - pass()
@@ -386,6 +410,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_rtk_wrap.sh
 - fail()
 - pass()
+- win()
 
 ## tests/test_signoff.py
 - doc: signoff.json parses, and decided_by stays empty until a person fills it.
@@ -498,6 +523,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def test_modified_source_skill_is_detected(self)
 - def test_claude_preload_must_resolve_to_bundled_skill(self)
 - def test_codex_requires_read_instruction_without_invented_field(self)
+- def test_text_link_and_materialized_checkouts_pass(self)
 
 ## tools/verify_harness.py
 - doc: Check this harness template: hook syntax, in-repo redaction, and the shared gate.

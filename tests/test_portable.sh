@@ -20,7 +20,7 @@ lock_exclusive(f)
 t = time.monotonic()
 if sys.argv[3] == "hold":
     open(sys.argv[2] + ".held", "w").close()
-    time.sleep(1)
+    time.sleep(1)  # harness-allow: fixture hold time, the test asserts the second locker waited for it
 print(f"{sys.argv[3]} {t:.3f}", flush=True)
 PY
 lockf="$tmp/.lock"
@@ -92,11 +92,13 @@ pass "--hash fails closed with no hasher"
 # (e) link_ok in verify_harness.py accepts only a real symlink off Windows.
 # Exec just the function: importing the module runs every harness check.
 python3 - "$HARNESS/tools/verify_harness.py" "$tmp/lk" <<'PY' || fail "link_ok is not strict on POSIX"
-import ast, os, platform, shutil, sys
+import ast, os, platform, shutil, subprocess, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parents[1] / "factory" / "bin"))
+from portable import symlinks_off
 tree = ast.parse(open(sys.argv[1]).read())
 fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "link_ok")
-ns = {"os": os, "platform": platform}
+ns = {"os": os, "platform": platform, "symlinks_off": symlinks_off}
 exec(compile(ast.Module(body=[fn], type_ignores=[]), sys.argv[1], "exec"), ns)
 link_ok = ns["link_ok"]
 d = Path(sys.argv[2]); canon = d / "skills" / "x"; canon.mkdir(parents=True)
@@ -108,7 +110,12 @@ copied = d / "links" / "copied"; shutil.copytree(canon, copied)
 assert not link_ok(copied, "../skills/x", canon)
 text = d / "links" / "text"; text.write_text("../skills/x\n")
 assert not link_ok(text, "../skills/x", canon)
+# A checkout with core.symlinks=false is the one exception.
+subprocess.run(["git", "init", "-q", str(d)], check=True)
+subprocess.run(["git", "-C", str(d), "config", "core.symlinks", "false"], check=True)
+assert link_ok(text, "../skills/x", canon)
+assert not link_ok(text, "../skills/y", canon)
 PY
-pass "link_ok rejects copies and text stand-ins off Windows"
+pass "link_ok rejects copies and text stand-ins off Windows unless core.symlinks=false"
 
 echo "ALL PASS"

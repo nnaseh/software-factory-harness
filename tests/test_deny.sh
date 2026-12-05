@@ -93,6 +93,9 @@ python3 - "$HARNESS" <<'PY'
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root / "factory/bin"))
+from portable import follow  # core.symlinks=false leaves the skill links as text files
 cfg = json.loads((root / "factory/config.json").read_text())
 assert cfg["auto_merge"] is False, cfg.get("auto_merge")
 assert cfg["human_merge_required"] is True
@@ -100,7 +103,7 @@ assert cfg["labels"]["needs_human"] == "factory:needs-human"
 assert "merge_method" not in cfg
 for path in [
     root / ".claude/agents/approver.md",
-    root / ".claude/skills/factory/SKILL.md",
+    follow(root / ".claude/skills/factory/SKILL.md"),
     root / "factory/bin/job",
     root / "factory/GUARDRAILS.md",
 ]:

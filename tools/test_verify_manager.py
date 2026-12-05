@@ -365,6 +365,38 @@ class SkillPackageTests(unittest.TestCase):
         self.assertIn("em-explorer.toml: unsupported Codex skills field; use explicit instructions", errors)
         self.assertIn("em-explorer.toml: missing explicit engineering-evidence skill read", errors)
 
+    def test_text_link_and_materialized_checkouts_pass(self):
+        # git core.symlinks=false: links are text files, and after `portable.py materialize` copies.
+        import shutil
+        import subprocess
+        from portable import materialize
+
+        def git(repo, *args):
+            return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True).stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "harness"
+            shutil.copytree(ROOT, repo, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            git(repo, "init", "-q")
+            git(repo, "config", "core.symlinks", "false")
+            for entry in git(ROOT, "ls-files", "-s", "-z", "--", ".agents/skills", ".claude/skills").split(b"\0"):
+                meta, _, rel = entry.decode().partition("\t")
+                if not meta.startswith("120000 "):
+                    continue
+                sha = meta.split()[1]
+                git(repo, "update-index", "--add", "--cacheinfo", f"120000,{sha},{rel}")
+                link = repo / rel
+                if link.is_dir() and not link.is_symlink():
+                    shutil.rmtree(link)
+                else:
+                    link.unlink()
+                link.write_bytes(git(ROOT, "cat-file", "blob", sha))
+            self.assertEqual(verify_package(repo), [])
+            self.assertTrue(materialize(repo))
+            self.assertEqual(verify_package(repo), [])
+            git(repo, "config", "core.symlinks", "true")  # a real-symlink checkout still rejects copies
+            self.assertIn("project-memory: discovery path is not the canonical skills/project-memory tree", verify_package(repo))
+
 
 if __name__ == "__main__":
     unittest.main()

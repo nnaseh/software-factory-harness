@@ -5,9 +5,13 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "factory" / "bin"))
+from portable import symlinks_off
 bash = shutil.which("bash")
 assert bash, "Bash is required"
 
@@ -65,8 +69,8 @@ def link_ok(link, target, canon):
     # symlink, or git's text-file stand-in, or a copied dir (Windows without symlinks)
     if link.is_symlink():
         return os.readlink(link).replace("\\", "/") == target and link.resolve() == canon.resolve()
-    if not (os.name == "nt" or platform.system().startswith(("MINGW", "MSYS", "CYGWIN"))):
-        return False  # off Windows only a real symlink counts
+    if not (os.name == "nt" or platform.system().startswith(("MINGW", "MSYS", "CYGWIN")) or symlinks_off(link.parent)):
+        return False  # off Windows only a real symlink counts, unless git has core.symlinks=false
     if link.is_file():
         return link.read_text().strip().replace("\\", "/") == target
     return link.is_dir() and (link / "SKILL.md").is_file() and (link / "SKILL.md").read_bytes() == (canon / "SKILL.md").read_bytes()

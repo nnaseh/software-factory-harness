@@ -2,10 +2,11 @@
 """Write a lean, tool-neutral context file and the ignore files around it.
 
 Usage:
-  token-setup --project DIR [--answers answers.json] [--dry-run] [--force]
+  token-setup --project DIR [--answers answers.json] [--dry-run] [--force] [--non-interactive]
 
 With no --answers and a terminal, asks five questions, one at a time.
-With no --answers and no terminal, prints the questions and writes nothing.
+With no --answers and no terminal (or --non-interactive, HARNESS_NONINTERACTIVE=1,
+or input ending early), prints the questions, writes nothing, and exits 2.
 """
 
 import argparse
@@ -78,18 +79,22 @@ def read_answers(path):
     return {key: one_line(str(data[key])) for key, _ in QUESTIONS}
 
 
-def ask():
-    if not sys.stdin.isatty():
-        for _, question in QUESTIONS:
-            print(question)
-        sys.exit(2)
+def ask(batch=False):
+    # Some terminals report a tty for </dev/null; --non-interactive, the env, and EOF all mean batch.
+    batch = batch or os.environ.get("HARNESS_NONINTERACTIVE") == "1" or not sys.stdin.isatty()
     answers = {}
     for key, question in QUESTIONS:
         print(question)
+        if batch:
+            continue
         try:
             answers[key] = one_line(input("> "))
         except EOFError:
-            die("no answer")
+            print()
+            print("token-setup: no answer (input ended); running non-interactively", file=sys.stderr)
+            batch = True
+    if batch:
+        sys.exit(2)
     return answers
 
 
@@ -381,6 +386,8 @@ def main(argv):
     parser.add_argument("--dry-run", action="store_true", help="print actions and write nothing")
     parser.add_argument("--check", action="store_true", help="list nested AGENTS.md and write nothing")
     parser.add_argument("--force", action="store_true", help="overwrite even when a .bak already exists")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="never prompt; without --answers print the questions and exit 2 (also HARNESS_NONINTERACTIVE=1)")
     args = parser.parse_args(argv)
     root = Path(args.project).expanduser().resolve()
     if not root.is_dir():
@@ -395,7 +402,7 @@ def main(argv):
             for note in notes:
                 print(f"token-setup: {note}", file=sys.stderr)
             return 0
-    answers = read_answers(args.answers) if args.answers else ask()
+    answers = read_answers(args.answers) if args.answers else ask(args.non_interactive)
     agents = render_agents(root, answers)
     count = len(agents.splitlines())
     if count > MAX_LINES:

@@ -19,7 +19,7 @@ pass "token-setup and map_repo compile; template and scripts copy match"
 empty="$tmp/empty"
 mkdir -p "$empty"
 set +e
-q_out=$(python3 "$SETUP" --project "$empty" </dev/null 2>"$tmp/q.err")
+q_out=$(python3 "$SETUP" --project "$empty" --non-interactive </dev/null 2>"$tmp/q.err")
 q_code=$?
 set -e
 [[ "$q_code" -ne 0 ]] || fail "no-tty token-setup exited 0"
@@ -34,6 +34,19 @@ do
   grep -F -q "$question" <<<"$q_out" || fail "missing question: $question"
 done
 [[ $(grep -c '?' <<<"$q_out") -eq 5 ]] || fail "expected exactly 5 questions: $q_out"
+# Plain </dev/null with no flag or env. Off Windows only: Git Bash can report it as a tty.
+case "$(uname -s)" in
+  MSYS*|MINGW*|CYGWIN*) ;;
+  *)
+    set +e
+    plain_out=$(HARNESS_NONINTERACTIVE= python3 "$SETUP" --project "$empty" </dev/null 2>/dev/null)
+    plain_code=$?
+    set -e
+    [[ "$plain_code" -eq 2 ]] || fail "plain no-tty token-setup exit $plain_code"
+    [[ ! -e "$empty/AGENTS.md" ]] || fail "plain no-tty token-setup wrote AGENTS.md"
+    [[ "$plain_out" == "$q_out" ]] || fail "plain no-tty output differs from --non-interactive: $plain_out"
+    ;;
+esac
 pass "no TTY and no answers prints 5 questions and writes nothing"
 
 proj="$tmp/poster"

@@ -59,6 +59,9 @@ elif [[ "$skip_token" -eq 0 && ( -n "$answers" || -t 0 ) ]]; then echo "install:
 
 HARNESS=$(cd -P "$(dirname "$0")" && pwd)
 TARGET=$(cd -P "$target" && pwd)
+# A harness checkout with core.symlinks=false holds its links as text files: rebuild the link trees as on Windows.
+rebuild=$win
+if [[ "$win" -eq 0 && -n "${py:-}" ]] && ! "$py" "$HARNESS/factory/bin/portable.py" check --root "$HARNESS" 2>/dev/null; then rebuild=1; fi
 
 case "$TARGET" in
   "$HARNESS"|"$HARNESS"/*)
@@ -137,7 +140,7 @@ fi
 
 mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok" "$TARGET/.harness"
 cp -R "$HARNESS/skills" "$TARGET/skills"
-if [[ "$win" -eq 0 ]]; then
+if [[ "$rebuild" -eq 0 ]]; then
   cp -R "$HARNESS/.claude/." "$TARGET/.claude/"
 fi
 cp -R "$HARNESS/factory/." "$TARGET/factory/"
@@ -145,7 +148,7 @@ cp -R "$HARNESS/guards/." "$TARGET/guards/"
 cp -R "$HARNESS/manager/." "$TARGET/manager/"
 cp -R "$HARNESS/tools/." "$TARGET/tools/"
 cp -R "$HARNESS/prompts/." "$TARGET/prompts/"
-if [[ "$win" -eq 0 ]]; then
+if [[ "$rebuild" -eq 0 ]]; then
   cp -R "$HARNESS/.agents/." "$TARGET/.agents/"
 else
   # Copy everything but the skills link trees, then rebuild them: a real link if

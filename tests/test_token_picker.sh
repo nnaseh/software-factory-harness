@@ -97,7 +97,9 @@ again=$(python3 "$PICK" --json "add a settings page")
 pass "pick-skill stays off the meta skills unless named, and is deterministic"
 
 grep -q 'pick-skill' "$HARNESS/factory/bin/route" || fail "route does not call pick-skill"
-grep -q 'slice-context' "$HARNESS/.claude/skills/factory/SKILL.md" || fail "factory skill missing slice-context"
+# core.symlinks=false leaves the skill links as text files; follow them.
+factory_skill=$(python3 "$HARNESS/factory/bin/portable.py" follow "$HARNESS/.claude/skills/factory/SKILL.md")
+grep -q 'slice-context' "${factory_skill%$'\r'}" || fail "factory skill missing slice-context"
 grep -q 'pick-skill' "$HARNESS/skills/factory-mode/SKILL.md" || fail "factory-mode missing pick-skill"
 grep -q 'pick-skill' "$HARNESS/install.sh" || fail "install.sh missing pick-skill"
 grep -q 'slice-context' "$HARNESS/install.sh" || fail "install.sh missing slice-context"

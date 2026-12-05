@@ -223,8 +223,9 @@ printf 'APPROVED\n' | python3 "$SWARM" approve-plan --run "$run" >/dev/null
 python3 "$SWARM" run --run "$run" --bin-dir "$bins" >/dev/null
 [[ "$(python3 "$SWARM" status --run "$run")" == "awaiting-merge-approval" ]] || fail "run state"
 [[ "$(wc -l < "$bins/calls" | tr -d ' ')" == "2" ]] || fail "expected two stub calls: $(cat "$bins/calls")"
-grep -q '/grok$' "$bins/calls" || fail "grok stub did not run: $(cat "$bins/calls")"
-grep -q '/claude$' "$bins/calls" || fail "claude stub did not run: $(cat "$bins/calls")"
+# Windows writes C:\...\grok, maybe with CR.
+tr -d '\r' <"$bins/calls" | grep -Eq '[/\\]grok$' || fail "grok stub did not run: $(cat "$bins/calls")"
+tr -d '\r' <"$bins/calls" | grep -Eq '[/\\]claude$' || fail "claude stub did not run: $(cat "$bins/calls")"
 python3 - "$run" "$repo" <<'PY'
 import json, sys
 from pathlib import Path
