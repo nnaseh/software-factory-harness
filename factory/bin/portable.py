@@ -63,15 +63,30 @@ def native_path(path, windows=None, cygpath=True):
     m = re.match(r"(?:/cygdrive)?/([A-Za-z])(?=/|$)(.*)$", text, re.S)
     if m:
         return m.group(1).upper() + ":" + (m.group(2) or "/").replace("/", "\\")
-    if cygpath:
-        try:
-            res = subprocess.run(["cygpath", "-w", text], capture_output=True,
-                                 encoding="utf-8", errors="replace")
-            if res.returncode == 0 and res.stdout.strip():
-                return res.stdout.strip()
-        except OSError:
-            pass
-    return text
+    return (cygpath and _cygpath("-w", text)) or text
+
+
+def _cygpath(flag, text):
+    """`cygpath flag text`, stripped; "" when cygpath is missing or fails."""
+    try:
+        res = subprocess.run(["cygpath", flag, text], capture_output=True,
+                             encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def _posix_spellings(native):
+    """Git Bash spellings of native Windows path `native`: `cygpath -u`, and /tmp/... under /tmp's folder."""
+    if not re.match(r"[A-Za-z]:[/\\]", native):
+        return []
+    # A bare root ("/", when the folder is cygpath's own root) would match every path.
+    out = [s for s in (_cygpath("-u", native),) if s.startswith("/") and s.strip("/\\")]
+    tmp = _cygpath("-w", "/tmp").replace("\\", "/").rstrip("/")
+    fwd = native.replace("\\", "/")
+    if tmp and (fwd.lower() + "/").startswith(tmp.lower() + "/"):
+        out.append("/tmp" + fwd[len(tmp):])
+    return out
 
 
 def same_path(a, b, windows=None):
@@ -90,7 +105,7 @@ def same_path(a, b, windows=None):
 
 
 def path_spellings(path, windows=None):
-    """Distinct spellings of `path`: as given, and on Windows also C:\\x, C:/x and /c/x."""
+    """Distinct spellings of `path`: as given, and on Windows also C:\\x, C:/x, /c/x and Git Bash's /tmp/x."""
     if windows is None:
         windows = os.name == "nt"
     text = os.fspath(path)
@@ -102,15 +117,16 @@ def path_spellings(path, windows=None):
     m = re.match(r"([A-Za-z]):/(.*)$", fwd, re.S)
     if m:
         out.append("/" + m.group(1).lower() + "/" + m.group(2))
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys(out + _posix_spellings(native)))
 
 
 def path_regex(path, windows=None):
     """Regex source for `path` plus a trailing separator, in any separator spelling.
 
     `/` and `\\` (also JSON-escaped `\\\\`) match each other. On Windows the drive may be
-    C:, /c or /cygdrive/c, and the match ignores case. The trailing separator keeps
-    `jobs/001-ui` from matching `jobs/001-ui-2`.
+    C:, /c or /cygdrive/c, or the whole path a `cygpath -u` or /tmp spelling, and the
+    match ignores case. The trailing separator keeps `jobs/001-ui` from matching
+    `jobs/001-ui-2`.
     """
     if windows is None:
         windows = os.name == "nt"
@@ -122,7 +138,13 @@ def path_regex(path, windows=None):
         d = parts.pop(0)[0]
         lead = "(?:%s:|/cygdrive/%s|/%s)%s" % (d, d, d, sep)
     body = lead + "".join(re.escape(p) + sep for p in parts)
-    return "(?i:%s)" % body if windows else body
+    if not windows:
+        return body
+    # Git Bash may log the folder as /tmp/... or another cygpath -u spelling.
+    bodies = [body] + [sep + "".join(re.escape(p) + sep for p in re.split(r"[/\\]+", s) if p)
+                       for s in _posix_spellings(text)]
+    bodies = list(dict.fromkeys(bodies))
+    return "(?i:%s)" % (bodies[0] if len(bodies) == 1 else "(?:%s)" % "|".join(bodies))
 
 
 # With core.symlinks=false (Windows default) git checks out each link as a plain

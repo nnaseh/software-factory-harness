@@ -282,6 +282,27 @@ def job_cost_lookup():
                 (d / f"{name}.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
             total, unpriced = job.cost_usd({"id": "001-ui"})
             assert (total, unpriced) == (2.0, []), (total, unpriced)
+
+            # Windows: job folder known as C:\...\Temp\..., transcript logged by Git Bash as /tmp/....
+            temp = "C:\\Users\\zmac\\AppData\\Local\\Temp"
+            for name, job_id in (("agent-1", "001-ui"), ("agent-2", "001-ui-2")):
+                lines = [{"message": {"content": f"Job folder: /tmp/harness-r3-jobc/repo/factory/jobs/{job_id}/ go"}},
+                         {"type": "assistant", "message": {"id": name, "model": "claude-sonnet-5-5", "usage": usage}}]
+                (d / f"{name}.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+
+            def cygpath(argv, **kwargs):
+                flag, arg = argv[1:]
+                out = temp + arg[4:].replace("/", "\\") if flag == "-w" else "/tmp" + arg[len(temp):].replace("\\", "/")
+                return subprocess.CompletedProcess(argv, 0, out + "\n", "")
+
+            real = (portable.subprocess.run, job.job_dir, job.path_regex)
+            portable.subprocess.run = cygpath
+            job.job_dir = lambda i: temp + "\\harness-r3-jobc\\repo\\factory\\jobs\\" + i
+            job.path_regex = lambda p: portable.path_regex(p, windows=True)
+            try:
+                assert job.cost_usd({"id": "001-ui"}) == (2.0, [])
+            finally:
+                portable.subprocess.run, job.job_dir, job.path_regex = real
         finally:
             for k, v in old.items():
                 if v is None:
@@ -291,10 +312,92 @@ def job_cost_lookup():
     print("PASS: job cost lookup finds a mixed-separator Job folder line and skips 001-ui-2")
 
 
+def win_tmp_alias():
+    """Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches."""
+    temp = "C:\\Users\\zmac\\AppData\\Local\\Temp"
+    rest = "\\harness-r3-jobc\\repo\\factory\\jobs\\001-ui"
+    win = temp + rest
+    tmp_line = "Job folder: /tmp" + rest.replace("\\", "/") + "/"
+    real_run = portable.subprocess.run
+
+    def fake(u_to_tmp):
+        def run(argv, **kwargs):
+            assert argv[0] == "cygpath", argv
+            flag, arg = argv[1:]
+            if flag == "-w":
+                assert arg.startswith("/tmp"), argv
+                out = temp + arg[4:].replace("/", "\\")
+            else:
+                fwd = arg.replace("\\", "/")[len(temp):]
+                out = ("/tmp" if u_to_tmp else "/c/Users/zmac/AppData/Local/Temp") + fwd
+            return subprocess.CompletedProcess(argv, 0, out + "\n", "")
+        return run
+
+    for u_to_tmp in (True, False):
+        portable.subprocess.run = fake(u_to_tmp)
+        try:
+            needle = re.compile("Job folder: " + portable.path_regex(win, windows=True))
+            assert needle.search(tmp_line + " go"), u_to_tmp
+            assert needle.search(json.dumps({"c": tmp_line.replace("/", "\\")})), u_to_tmp
+            assert needle.search(tmp_line.upper().replace("JOB FOLDER", "Job folder")), u_to_tmp
+            assert not needle.search(tmp_line.replace("001-ui/", "001-ui-2/")), u_to_tmp
+            assert not needle.search(tmp_line.rstrip("/")), u_to_tmp
+            for spelled in (win + "\\", win.replace("\\", "/") + "/", "/c" + win[2:].replace("\\", "/") + "/"):
+                assert needle.search("Job folder: " + spelled), spelled
+            assert "/tmp" + rest.replace("\\", "/") in portable.path_spellings(win, windows=True)
+            assert portable.same_path("/tmp" + rest.replace("\\", "/"), win, windows=True)
+        finally:
+            portable.subprocess.run = real_run
+    # Not under /tmp's folder: no /tmp alias, and a mere name prefix (Temp2) is not a component prefix.
+    portable.subprocess.run = fake(False)
+    try:
+        assert not any(s.startswith("/tmp") for s in portable.path_spellings(temp + "2\\x", windows=True))
+    finally:
+        portable.subprocess.run = real_run
+
+    # cygpath -u answering a bare root must not add a match-everything alternative.
+    def root(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, "/\n" if argv[1] == "-u" else "X:\\none\n", "")
+
+    portable.subprocess.run = root
+    try:
+        needle = re.compile("Job folder: " + portable.path_regex(win, windows=True))
+        assert needle.search("Job folder: " + win + "\\")
+        assert not needle.search("Job folder: /etc/x/") and not needle.search(tmp_line)
+        assert "/" not in portable.path_spellings(win, windows=True)
+    finally:
+        portable.subprocess.run = real_run
+
+    def missing(*args, **kwargs):
+        raise OSError("no cygpath")
+
+    sep = r"[/\\]+"
+    fwd = win.replace("\\", "/")
+    portable.subprocess.run = missing
+    try:
+        assert portable.path_spellings(win, windows=True) == [win, fwd, "/c" + fwd[2:]]
+        assert portable.path_regex(win, windows=True) == "(?i:(?:C:|/cygdrive/C|/C)%s%s)" % (
+            sep, "".join(re.escape(p) + sep for p in win[3:].split("\\")))
+    finally:
+        portable.subprocess.run = real_run
+
+    def no_cygpath(*args, **kwargs):
+        raise AssertionError(f"cygpath called: {args}")
+
+    portable.subprocess.run = no_cygpath
+    try:
+        assert portable.path_spellings("/tmp/x", windows=False) == ["/tmp/x"]
+        assert portable.path_regex("/tmp/x", windows=False) == sep + "tmp" + sep + "x" + sep
+    finally:
+        portable.subprocess.run = real_run
+    print("PASS: Windows Temp folder also matches its Git Bash /tmp spelling; POSIX never calls cygpath")
+
+
 token_setup_batch()
 materializer()
 win_paths()
 job_folder()
 token_setup_posix_paths()
 job_cost_lookup()
+win_tmp_alias()
 print("ALL PASS")

@@ -40,10 +40,14 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Block until this process holds an exclusive lock on open file `f`.
 - def native_path(path, windows=None, cygpath=True)
   doc: `path` as a str this OS can open: on Windows, /c/foo and /cygdrive/c/foo become C:\foo.
+- def _cygpath(flag, text)
+  doc: `cygpath flag text`, stripped; "" when cygpath is missing or fails.
+- def _posix_spellings(native)
+  doc: Git Bash spellings of native Windows path `native`: `cygpath -u`, and /tmp/... under /tmp's folder.
 - def same_path(a, b, windows=None)
   doc: True when `a` and `b` name the same path, whatever Windows or Git Bash spelling each uses.
 - def path_spellings(path, windows=None)
-  doc: Distinct spellings of `path`: as given, and on Windows also C:\x, C:/x and /c/x.
+  doc: Distinct spellings of `path`: as given, and on Windows also C:\x, C:/x, /c/x and Git Bash's /tmp/x.
 - def path_regex(path, windows=None)
   doc: Regex source for `path` plus a trailing separator, in any separator spelling.
 - def follow(path)
@@ -413,6 +417,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def token_setup_posix_paths()
 - def job_cost_lookup()
   doc: job's transcript lookup: slug from one spelling of the repo, Job folder line in another.
+- def win_tmp_alias()
+  doc: Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches.
 
 ## tests/test_promote.sh
 - fail()
