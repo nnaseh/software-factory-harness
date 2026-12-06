@@ -47,16 +47,21 @@ SHEBANG = re.compile(r"^#!.*(?:/|env\s+)(?:ba)?sh\b")
 HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_][A-Za-z_0-9]*)\1")
 
 
+def clean_rel(rel):
+    # git and Windows Python text mode leave a trailing CR on each path.
+    return rel.rstrip("\r")
+
+
 def tracked(root):
     try:
         out = subprocess.run(["git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout
-        return [p for p in out.splitlines() if p]
+        return [clean_rel(p) for p in out.splitlines() if clean_rel(p)]
     except (OSError, subprocess.CalledProcessError):
         found = []
         for base, dirs, files in os.walk(root):
             dirs[:] = [d for d in dirs if d != ".git"]
             found += [os.path.relpath(os.path.join(base, f), root).replace(os.sep, "/") for f in files]
-        return sorted(found)
+        return sorted(clean_rel(p) for p in found if clean_rel(p))
 
 
 def is_shell(path):
@@ -99,7 +104,9 @@ if mode == "list":
     sys.exit(0)
 hits = []
 for rel in sys.argv[3:]:
-    hits += scan(root, rel)
+    rel = clean_rel(rel)
+    if rel:
+        hits += scan(root, rel)
 for hit in hits:
     print(hit)
 sys.exit(1 if hits else 0)
@@ -175,7 +182,8 @@ set -e
 pass "matcher ignores comments, heredoc bodies and bash 3.2 syntax"
 
 # (a) Scan every tracked shell script.
-matcher list "$ROOT" >"$tmp/scripts.txt"
+# Windows Python writes the list with a trailing CR. Strip it before the scanner opens each path.
+matcher list "$ROOT" | tr -d '\r' >"$tmp/scripts.txt"
 scripts=0
 while IFS= read -r rel; do scripts=$((scripts + 1)); done <"$tmp/scripts.txt"
 [[ "$scripts" -gt 0 ]] || fail "no shell scripts found under $ROOT"

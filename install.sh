@@ -158,14 +158,31 @@ record() {
     printf 'created %s\n' "$rel" >>"$work/manifest"
   fi
 }
-linkval() { if [[ -L "$1" ]]; then printf 'L%s' "$(readlink "$1")"; fi; }
-# same A B: two links to the same place, or two files with the same bytes and the same exec bit.
+# standin PATH: symlink target, or the text of a core.symlinks=false stand-in file.
+# CR and a trailing newline do not count; backslashes are slashes. Empty if PATH is neither.
+standin() {
+  local t
+  if [[ -L "$1" ]]; then
+    t=$(readlink "$1" 2>/dev/null) || true
+  elif [[ -f "$1" ]]; then
+    t=$(tr -d '\r' <"$1") || true
+  else
+    return 0
+  fi
+  printf '%s' "$t" | tr -d '\r' | tr '\\' '/'
+}
+# same A B: two links to the same place (a stand-in file counts as its target), or two
+# files with the same exec bit and the same bytes. CRLF and LF are the same text, so a
+# core.autocrlf checkout is not a change.
 same() {
   if [[ -L "$1" || -L "$2" ]]; then
-    [[ "$(linkval "$1")" == "$(linkval "$2")" ]]
-  else
-    [[ -f "$1" && -f "$2" ]] && cmp -s "$1" "$2" && { [[ -x "$1" && -x "$2" ]] || [[ ! -x "$1" && ! -x "$2" ]]; }
+    [[ "$(standin "$1")" == "$(standin "$2")" ]]
+    return
   fi
+  [[ -f "$1" && -f "$2" ]] || return 1
+  { [[ -x "$1" && -x "$2" ]] || [[ ! -x "$1" && ! -x "$2" ]]; } || return 1
+  cmp -s "$1" "$2" && return 0
+  cmp -s <(tr -d '\r' <"$1") <(tr -d '\r' <"$2")
 }
 # copy_tree SRC REL: like cp -R SRC TARGET/REL, but files already identical are left alone (dates kept)
 # and every change is recorded first. A link is copied as a link (cp -R does not follow it).
@@ -193,11 +210,14 @@ copy_tree() {
 # append_lines FILE LINE...: add lines at the end of FILE (created if missing). An unterminated last
 # line is ended first, so nothing is merged into it; a CRLF file gets CRLF lines; existing bytes stay.
 append_lines() {
-  local f=$1 eol=$'\n' last
+  local f=$1 eol=$'\n' last first
   shift
-  if [[ "$(head -n 1 "$f" 2>/dev/null)" == *$'\r' ]]; then eol=$'\r\n'; fi
+  # Read the file itself. A pipe (head, command substitution) drops CR on Git Bash, and the
+  # CRLF file would then be extended with LF-only lines.
   if [[ -s "$f" ]]; then
-    last=$(tail -c 1 "$f")
+    IFS= read -r first <"$f" || true
+    case "$first" in *$'\r') eol=$'\r\n' ;; esac
+    last=$(tail -c 1 "$f" || true)
     if [[ "$last" == $'\r' ]]; then printf '\n' >>"$f"; elif [[ -n "$last" ]]; then printf '%s' "$eol" >>"$f"; fi
   fi
   printf "%s$eol" "$@" >>"$f"
@@ -426,9 +446,15 @@ if [[ -n "$hooks_in" ]]; then
 fi
 
 ignore="$TARGET/.gitignore"
-# The $'\r' forms match a CRLF file (a core.autocrlf=true checkout), so a re-install adds nothing twice.
+# has_line FILE LINE: true when LINE is a whole line of FILE. CR is stripped first, because a
+# core.autocrlf checkout is CRLF and a CR in grep's pattern is dropped on Git Bash.
+has_line() {
+  local f=$1 line=$2
+  [[ -f "$f" ]] || return 1
+  tr -d '\r' <"$f" | grep -Fxq -e "$line"
+}
 for line in '/factory/jobs/' '/.worktrees/' '__pycache__/'; do
-  if ! grep -Fxq -e "$line" -e "$line"$'\r' "$ignore" 2>/dev/null; then
+  if ! has_line "$ignore" "$line"; then
     record .gitignore
     append_lines "$ignore" "$line"
   fi
@@ -436,7 +462,7 @@ done
 
 # Keep the installed scripts LF on Windows checkouts (core.autocrlf=true breaks bash). Append once; keep the user's lines.
 attrs="$TARGET/.gitattributes"
-if ! grep -Fxq -e '# factory-harness: begin' -e $'# factory-harness: begin\r' "$attrs" 2>/dev/null; then
+if ! has_line "$attrs" '# factory-harness: begin'; then
   record .gitattributes
   append_lines "$attrs" '# factory-harness: begin' '# The harness scripts need LF line endings.' \
     '/.claude/** text=auto eol=lf' '/.agents/** text=auto eol=lf' '/.grok/** text=auto eol=lf' \

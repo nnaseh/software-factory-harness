@@ -81,11 +81,31 @@ pass "with portable.py present gate, gate --hook and job run without the message
 rm "$ok/factory/bin/portable.py"
 expect="$ok/factory/bin/portable.py"
 
+# True when TEXT names WANT. Git Bash pwd and Windows Python spell one file as
+# /tmp/..., C:\Users\...\Temp\..., or C:/Users/.../Temp/...
+names_path() {
+  local text=$1 want=$2 alt
+  grep -qF -- "$want" <<<"$text" && return 0
+  if command -v cygpath >/dev/null 2>&1; then
+    alt=$(cygpath -w "$want" 2>/dev/null || true)
+    alt=${alt%$'\r'}
+    [[ -n "$alt" ]] && grep -qF -- "$alt" <<<"$text" && return 0
+    alt=$(cygpath -m "$want" 2>/dev/null || true)
+    alt=${alt%$'\r'}
+    [[ -n "$alt" ]] && grep -qF -- "$alt" <<<"$text" && return 0
+  fi
+  # Separators and drive-letter case only. The path itself must still be the one we removed.
+  local folded wantfold
+  folded=$(printf '%s' "$text" | tr '\\' '/' | tr '[:upper:]' '[:lower:]')
+  wantfold=$(printf '%s' "$want" | tr '\\' '/' | tr '[:upper:]' '[:lower:]')
+  grep -qF -- "$wantfold" <<<"$folded"
+}
+
 # check WHAT: missing-portable failure in $code/$err/$out.
 check() {
   [[ "$code" -ne 0 ]] || fail "$1 exited 0 without portable.py: $out"
   grep -q "$msg" <<<"$err" || fail "$1 stderr does not name portable.py: $err"
-  grep -qF "$expect" <<<"$err" || fail "$1 stderr does not say where portable.py was expected: $err"
+  names_path "$err" "$expect" || fail "$1 stderr does not say where portable.py was expected: $err"
   [[ "$(printf '%s\n' "$err" | grep -c .)" -eq 1 ]] || fail "$1 stderr is not one line: $err"
   grep -q 'Traceback' <<<"$out" && fail "$1 printed a traceback: $out"
   grep -q 'GATE:' <<<"$out" && fail "$1 gave a verdict without portable.py: $out"

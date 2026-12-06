@@ -159,9 +159,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - gitpath()
 - record()
   doc: record REL: before the install first changes REL (a path in the target), note in $work/manifest whether it existed, and keep a copy of it, so a rollback undoes this install and nothing else.
-- linkval()
+- standin()
+  doc: standin PATH: symlink target, or the text of a core.symlinks=false stand-in file. CR and a trailing newline do not count; backslashes are slashes. Empty if PATH is neither.
 - same()
-  doc: same A B: two links to the same place, or two files with the same bytes and the same exec bit.
+  doc: same A B: two links to the same place (a stand-in file counts as its target), or two files with the same exec bit and the same bytes. CRLF and LF are the same text, so a core.autocrlf checkout is not a change.
 - copy_tree()
   doc: copy_tree SRC REL: like cp -R SRC TARGET/REL, but files already identical are left alone (dates kept) and every change is recorded first. A link is copied as a link (cp -R does not follow it).
 - append_lines()
@@ -174,6 +175,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - link_or_copy()
 - rel_in()
   doc: rel_in PATH DIR: print PATH relative to DIR and succeed when PATH is DIR or inside it. Compares folders, not spellings (/tmp and /private/tmp, C:/ and /c/, case); links are resolved first.
+- has_line()
+  doc: has_line FILE LINE: true when LINE is a whole line of FILE. CR is stripped first, because a core.autocrlf checkout is CRLF and a CR in grep's pattern is dropped on Git Bash.
 
 ## interop/a2a/MAPPING.md
 - # A2A records to manager records
@@ -413,6 +416,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: setup ROOT: a git repo whose gate passes (checks.sh exits 0, no replay) with a hook transcript.
 - run()
   doc: run NAME ROOT ARGS...: run a factory/bin script; sets out (stdout+stderr), err (stderr), code.
+- names_path()
+  doc: True when TEXT names WANT. Git Bash pwd and Windows Python spell one file as /tmp/..., C:\Users\...\Temp\..., or C:/Users/.../Temp/...
 - check()
   doc: check WHAT: missing-portable failure in $code/$err/$out.
 
