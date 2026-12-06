@@ -139,7 +139,9 @@ marker_state() {
   esac
   reason="${reason//\*\//}"
   reason="${reason//-->/}"
-  [[ "$reason" =~ [[:alpha:]] ]] || { echo noreason; return 0; }
+  # The reason needs an ASCII letter. [[:alpha:]] is locale-dependent: Git Bash without a UTF-8
+  # locale counts the bytes of a dash (U+2014) as letters, so punctuation passed as a reason.
+  [[ "$reason" =~ [abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ] ]] || { echo noreason; return 0; }
   grep -qE -e "$2" <<<"$reason" && { echo codereason; return 0; }
   echo ok
 }

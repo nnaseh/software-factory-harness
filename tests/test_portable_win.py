@@ -481,6 +481,10 @@ def job_flow_repo():
         path.parent.mkdir()
         path.write_text(json.dumps({"id": "009-x", "worktree": "/c/Users/foo/wt", "repo": "/c/Users/foo/r"}))
         got = job.load("009-x")
+        # job holds each job lock until exit; Windows cannot delete the folder while one is open.
+        for held in job._locks.values():
+            held.close()
+        job._locks.clear()
     want = "C:\\Users\\foo\\r"
     assert data["repo"].endswith(want) and want in data["worktree"], data
     assert (got["worktree"], got["repo"]) == ("C:\\Users\\foo\\wt", want), got
