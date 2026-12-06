@@ -32,32 +32,38 @@ printf '#!/bin/sh\nprintf "%%s\\n" "${MSYS:-}" >"%s/msys.log"\necho 202601010000
 chmod +x "$fake/date"
 stamp=20260101000000
 
-# 1. Backup keeps tracked files, never ignored ones, job folders or local settings,
-#    and never follows a link outside the repo. A same-second re-install gets its own folder.
+# 1. Backup keeps the tracked files the install replaced (and only those), never ignored ones, job
+#    folders or local settings, and never follows a link outside the repo. A same-second re-install gets its own folder.
 r1="$tmp/r1"
 mkrepo "$r1"
-mkdir -p "$tmp/outside" "$r1/factory/jobs/001" "$r1/.claude" "$r1/tools"
+mkdir -p "$tmp/outside" "$r1/factory/jobs/001" "$r1/.claude" "$r1/tools" "$r1/guards"
 echo secret >"$tmp/outside/secret.txt"
 printf '/factory/jobs/\n/.claude/settings.local.json\n/tools/*.log\n' >"$r1/.gitignore"
 echo notes >"$r1/factory/notes.md"
+echo user-checks >"$r1/factory/checks.sh"
 echo job >"$r1/factory/jobs/001/x.md"
 echo '{"env":{}}' >"$r1/.claude/settings.local.json"
 echo log >"$r1/tools/run.log"
 ln -s "$tmp/outside" "$r1/tools/outside"
+ln -s "$tmp/outside/secret.txt" "$r1/guards/pre-push"
 commit_all "$r1"
 echo tracked >"$r1/factory/jobs/tracked.md"
 git -C "$r1" add -f factory/jobs/tracked.md
 git -C "$r1" commit -q -m "tracked job file"
 PATH="$fake:$PATH" bash "$INSTALL" --skip-token-setup "$r1" </dev/null >/dev/null
+echo local-edit >>"$r1/factory/HARNESS.md"
+git -C "$r1" commit -q -am "edit an installed file"
 echo job2 >"$r1/factory/jobs/001/y.md"
 PATH="$fake:$PATH" bash "$INSTALL" --skip-token-setup "$r1" </dev/null >/dev/null
 tree=$(git -C "$r1" ls-tree -r --name-only HEAD -- factory-harness-backup)
-grep -q "^factory-harness-backup/$stamp/factory/notes.md$" <<<"$tree" || fail "tracked file not backed up: $tree"
+grep -q "^factory-harness-backup/$stamp/factory/checks.sh$" <<<"$tree" || fail "replaced tracked file not backed up: $tree"
+if grep -q "/factory/notes.md$" <<<"$tree"; then fail "backup holds a file the install did not change: $tree"; fi
 grep -q "^factory-harness-backup/$stamp-2/factory/HARNESS.md$" <<<"$tree" || fail "same-second re-install did not get its own $stamp-2 folder"
 if grep -E '/jobs/|settings\.local\.json|run\.log|secret\.txt' <<<"$tree"; then fail "backup committed ignored, job or outside files"; fi
-[[ "$(git -C "$r1" ls-tree HEAD "factory-harness-backup/$stamp/tools/outside" | cut -c1-6)" == 120000 ]] || fail "link was not backed up as a link"
+[[ "$(git -C "$r1" ls-tree HEAD "factory-harness-backup/$stamp/guards/pre-push" | cut -c1-6)" == 120000 ]] || fail "link was not backed up as a link"
 clean "$r1" || fail "re-install left a dirty tree: $(git -C "$r1" status --porcelain)"
-pass "backup skips ignored, job and outside files; same-second re-install gets $stamp-2"
+[[ -f "$r1/factory/bin/portable.py" ]] && cmp -s "$r1/factory/bin/portable.py" "$HARNESS/factory/bin/portable.py" || fail "factory/bin/portable.py not installed next to factory/bin/gate"
+pass "backup keeps only replaced files, skips ignored, job and outside files; same-second re-install gets $stamp-2; portable.py ships with gate"
 
 # 2. .gitattributes: installed scripts are LF; the user's own lines stay; the block is added once.
 [[ "$(git -C "$r1" check-attr eol -- factory/bin/job)" == "factory/bin/job: eol: lf" ]] || fail "factory/bin/job is not eol=lf in the target"
@@ -73,7 +79,7 @@ bash "$INSTALL" --skip-token-setup "$r1b" </dev/null >/dev/null
 pass "target .gitattributes gets one LF block and keeps the user's lines"
 
 # 2b. core.autocrlf=true (the Git for Windows default): after a commit and a fresh checkout the
-#     installed scripts have no CR and the tree is clean; a re-install then adds only its backup.
+#     installed scripts have no CR and the tree is clean; a re-install then changes nothing.
 r1c="$tmp/r1c"
 mkrepo "$r1c"
 git -C "$r1c" config core.autocrlf true
@@ -85,12 +91,14 @@ for rel in $installed; do
   if grep -rlI $'\r' "$r1c/$rel"; then fail "installed files above checked out with CR under core.autocrlf=true"; fi
 done
 clean "$r1c" || fail "autocrlf=true checkout left a dirty tree: $(git -C "$r1c" status --porcelain)"
+head1c=$(git -C "$r1c" rev-parse HEAD)
 out1c=$(bash "$INSTALL" --skip-token-setup "$r1c" </dev/null 2>&1) || fail "re-install under core.autocrlf=true failed: $out1c"
-changed=$(git -C "$r1c" diff --name-only HEAD~1 HEAD -- . ':(exclude)factory-harness-backup')
-[[ -z "$changed" ]] || fail "re-install under core.autocrlf=true changed more than its backup: $changed"
+grep -q 'already installed' <<<"$out1c" || fail "re-install under core.autocrlf=true did not report already installed: $out1c"
+[[ "$(git -C "$r1c" rev-parse HEAD)" == "$head1c" ]] || fail "re-install under core.autocrlf=true made a commit"
+[[ ! -e "$r1c/factory-harness-backup" ]] || fail "re-install under core.autocrlf=true left a backup folder"
 [[ "$(grep -c '^# factory-harness: begin' "$r1c/.gitattributes")" -eq 1 ]] || fail "re-install under core.autocrlf=true added the attribute block twice"
 clean "$r1c" || fail "re-install under core.autocrlf=true left a dirty tree: $(git -C "$r1c" status --porcelain)"
-pass "core.autocrlf=true: installed scripts stay LF after a fresh checkout; a re-install changes only its backup"
+pass "core.autocrlf=true: installed scripts stay LF after a fresh checkout; a re-install changes nothing"
 
 # 3. An existing pre-push hook is backed up; core.hooksPath is honoured.
 r2="$tmp/r2"

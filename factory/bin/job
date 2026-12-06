@@ -35,7 +35,12 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ in the installed repo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from portable import lock_exclusive, native_path, path_regex, path_spellings  # noqa: E402
+try:
+    from portable import lock_exclusive, native_path, path_regex, path_spellings  # noqa: E402
+except ImportError:  # one line, not a traceback
+    print(f"job: portable.py is missing; expected next to job at {Path(__file__).resolve().parent / 'portable.py'}",
+          file=sys.stderr)
+    sys.exit(2)
 
 def factory_root():
     override = os.environ.get("HARNESS_FACTORY_ROOT")

@@ -230,6 +230,9 @@ def argv_for(binary, cli, prompt, worktree, roles):
 
 def child_env(bin_dir):
     env = os.environ.copy()
+    # Strip HARNESS_* and every CREDENTIAL_NAME match (CLAUDE_CODE_OAUTH_TOKEN, *_API_KEY, ...)
+    # so each CLI uses its own subscription login. No token is read or logged: only the
+    # names are matched and dropped; values are never read, printed or written.
     for key in list(env):
         if key.startswith("HARNESS_") or CREDENTIAL_NAME.search(key.upper()):
             env.pop(key, None)

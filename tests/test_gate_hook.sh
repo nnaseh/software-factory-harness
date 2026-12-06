@@ -3,7 +3,7 @@
 set -euo pipefail
 
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
-GATE_SRC="$HARNESS/factory/bin/gate"
+. "$HARNESS/tests/lib.sh"
 tmp=$(mktemp -d /tmp/factory-harness-gate-hook.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -13,10 +13,9 @@ pass() { printf 'PASS: %s\n' "$*"; }
 setup() {
   local root="$1"
   local checks="$2"
-  mkdir -p "$root/factory/bin" "$root/factory/jobs/001-job"
-  cp "$GATE_SRC" "$HARNESS/factory/bin/portable.py" "$root/factory/bin/"
+  mkdir -p "$root/factory/jobs/001-job"
+  copy_gate "$root/factory/bin"
   cp "$HARNESS/factory/config.json" "$root/factory/config.json"
-  chmod +x "$root/factory/bin/gate"
   printf '%s\n' "$checks" >"$root/factory/checks.sh"
   chmod +x "$root/factory/checks.sh"
   python3 - "$root" <<'PY'

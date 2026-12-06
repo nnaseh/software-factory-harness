@@ -56,6 +56,7 @@ export HARNESS_CHECKS_ROOT="$root"
 
 cd "$root"
 # Warn only: with git core.symlinks=false links are text files; it prints the command that makes them real.
+# Skipped quietly without portable.py: an optional warning, and gate/job fail loudly on their own when it is missing.
 if [[ -f "$script_dir/bin/portable.py" ]] && command -v python3 >/dev/null 2>&1; then
   python3 "$script_dir/bin/portable.py" check --root "$root" || echo "factory/checks.sh: the link warning above is a warning only; checks continue." >&2
 fi

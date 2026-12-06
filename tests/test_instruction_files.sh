@@ -8,6 +8,7 @@ CHECK="$HARNESS/factory/check-instruction-files.sh"
 GATE_SRC="$HARNESS/factory/bin/gate"
 JOB="$HARNESS/factory/bin/job"
 SWARM="$HARNESS/factory/bin/swarm"
+. "$HARNESS/tests/lib.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 tmp=$(mktemp -d /tmp/factory-harness-instr.XXXXXX)
@@ -130,8 +131,8 @@ if [[ -L "$surfaces/.claude/skills/demo" ]]; then
 fi
 
 gate_root="$tmp/gate"
-mkdir -p "$gate_root/factory/bin" "$gate_root/factory/jobs/001-job/round-1"
-cp "$GATE_SRC" "$gate_root/factory/bin/gate"
+mkdir -p "$gate_root/factory/jobs/001-job/round-1"
+copy_gate "$gate_root/factory/bin"
 cp "$CHECK" "$gate_root/factory/check-instruction-files.sh"
 cp "$HARNESS/factory/config.json" "$gate_root/factory/config.json"
 python3 - "$gate_root/factory/config.json" <<'PY'

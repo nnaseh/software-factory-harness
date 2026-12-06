@@ -37,8 +37,10 @@ sys.dont_write_bytecode = True  # no __pycache__ in the installed repo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from portable import native_path
-except ImportError:  # a lone copy of the gate without portable.py: paths pass through
-    native_path = str
+except ImportError:  # unconverted Windows paths give wrong verdicts; exit 2 also blocks in --hook mode
+    print(f"gate: portable.py is missing; expected next to the gate at {Path(__file__).resolve().parent / 'portable.py'}",
+          file=sys.stderr)
+    sys.exit(2)
 
 REPO = Path(__file__).resolve().parents[2]
 FACTORY = REPO / "factory"

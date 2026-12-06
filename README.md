@@ -65,9 +65,9 @@ Ignore paths come from one list, `factory/templates/ignore-paths.txt`. Setup cop
 
 - Repos stay private. No force-push, no amending a pushed commit, and no direct push to `main` or `master`.
 - Merges that land on `main` or `master` are merge commits (`git merge --no-ff`).
-- [guards/push-guard.sh](guards/push-guard.sh) blocks `git push` unless `HARNESS_ALLOW_PUSH=1`, and only after the owner approves that push.
+- [guards/push-guard.sh](guards/push-guard.sh) blocks `git push` unless `HARNESS_ALLOW_PUSH=1`, and only after the owner approves that push. Give it as the prefix on that one push command (`HARNESS_ALLOW_PUSH=1 git push origin <branch>`). The Bash hook ignores an exported or earlier-set value, and a push to `main` or `master`, a force push, or a delete stays blocked even with it.
 - The Bash hook [.claude/hooks/deny-dangerous.sh](.claude/hooks/deny-dangerous.sh) blocks `--yolo`, `--always-approve`, `--dangerously-*`, `bypassPermissions`, and shell commands that read credentials or `.env` files. For the Read tool, `Read(**/.env)` and `Read(**/.env.*)` are in the `permissions.deny` list of [.claude/settings.json](.claude/settings.json).
-- Logins are subscription logins. Longer form: [factory/GUARDRAILS.md](factory/GUARDRAILS.md).
+- Logins are subscription logins. `factory/bin/swarm` drops credential variables from each worker's environment: every `HARNESS_*` name, names ending in `_KEY`, `_KEY_ID`, `_APIKEY`, `_PAT`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PASSWD`, `_CREDENTIAL(S)` or `_HEADERS`, names containing `AUTH` (except `GIT_AUTHOR_*`, `GIT_COMMITTER_*` and `SSH_AUTH_SOCK`), and names starting `AWS_`, `OPENROUTER_`, `OPENAI_`, `GEMINI_`, `XAI_`, `AZURE_OPENAI_`, `ANTHROPIC_BEDROCK_`, `ANTHROPIC_VERTEX_`, `ANTHROPIC_FOUNDRY_` or `CLAUDE_CODE_USE_`. That includes `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, so each CLI uses its own subscription login. No token is read or logged: only the names are matched and dropped. Log each CLI in on its own before a swarm run; a CLI that only had an env token has no login in the worker. Longer form: [factory/GUARDRAILS.md](factory/GUARDRAILS.md).
 
 ## Job states
 

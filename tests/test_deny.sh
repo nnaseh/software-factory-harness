@@ -3,8 +3,9 @@
 set -euo pipefail
 
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
-HOOK="$HARNESS/.claude/hooks/deny-dangerous.sh"
-GUARD="$HARNESS/guards/push-guard.sh"
+# Optional arguments (or HOOK_OVERRIDE / GUARD_OVERRIDE) point the suite at other copies.
+HOOK="${1:-${HOOK_OVERRIDE:-$HARNESS/.claude/hooks/deny-dangerous.sh}}"
+GUARD="${2:-${GUARD_OVERRIDE:-$HARNESS/guards/push-guard.sh}}"
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$*"; }
@@ -52,16 +53,19 @@ grep -q '"decision": "deny"' <<<"$block_out" || fail "unset git push was not den
 grep -q 'HARNESS_ALLOW_PUSH' <<<"$block_out" || fail "unset git push did not name the variable: $block_out"
 pass "1 git push blocked when HARNESS_ALLOW_PUSH is unset"
 
-# 2. git push is allowed when HARNESS_ALLOW_PUSH=1. This does not push.
+# 2. git push is allowed only with HARNESS_ALLOW_PUSH=1 as the prefix of that command.
+# The hook's own environment does not count. This does not push.
 set +e
-allow_out=$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":"git push origin HEAD"}}))' | HARNESS_ALLOW_PUSH=1 bash "$HOOK" 2>&1)
+allow_out=$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":"HARNESS_ALLOW_PUSH=1 git push origin HEAD"}}))' | env -u HARNESS_ALLOW_PUSH bash "$HOOK" 2>&1)
 allow_code=$?
+env_out=$(python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":"git push origin HEAD"}}))' | HARNESS_ALLOW_PUSH=1 bash "$HOOK" 2>&1)
 set -e
 [[ "$allow_code" -eq 0 ]] || fail "allow push hook exited $allow_code: $allow_out"
 if grep -q '"decision": "deny"' <<<"${allow_out:-}"; then
-  fail "git push denied while HARNESS_ALLOW_PUSH=1: $allow_out"
+  fail "prefixed git push denied: $allow_out"
 fi
-pass "2 git push allowed by deny-dangerous when HARNESS_ALLOW_PUSH=1"
+grep -q '"decision": "deny"' <<<"$env_out" || fail "git push allowed by the hook's own HARNESS_ALLOW_PUSH=1: $env_out"
+pass "2 git push allowed only by the HARNESS_ALLOW_PUSH=1 command prefix, not the hook env"
 
 set +e
 guard_out=$(HARNESS_ALLOW_PUSH=1 "$GUARD" </dev/null 2>&1)
@@ -93,7 +97,7 @@ expect_allow "printf ok"
 # 4b. Push with HARNESS_ALLOW_PUSH unset: every spelling of git is denied.
 unset HARNESS_ALLOW_PUSH
 for c in "/usr/bin/git push origin HEAD" "./git push" "command git push" "exec git push" "env git push" \
-         "env -i PATH=/usr/bin git push" "FOO=1 git push" "HARNESS_ALLOW_PUSH=1 git push" "\\git push" \
+         "env -i PATH=/usr/bin git push" "FOO=1 git push" "\\git push" \
          "\"git\" push" "'git' push" "g'i't push" "g\"i\"t push" "GIT push" "git -C repo push" \
          "git -c user.name=x push" "git --no-pager push" "git --git-dir=.git push" "git.exe push" "Git.exe push" \
          "\"C:\\Program Files\\Git\\bin\\git.exe\" push" "C:/Git/bin/git.exe push" "sh -c 'git push'" \
@@ -103,22 +107,21 @@ git push" "(git push)" "sudo -u me git push" "timeout 5 git push" "git push 2>/d
   expect_deny "$c"
 done
 
-# 4c. With HARNESS_ALLOW_PUSH=1: a plain push is allowed (the override still works),
-# but hook-skipping and force spellings are still denied.
-export HARNESS_ALLOW_PUSH=1
-expect_allow "git push origin HEAD"
-expect_allow "git -C repo push origin feature"
-expect_allow "git push --force-with-lease origin feature"
+# 4c. With the HARNESS_ALLOW_PUSH=1 prefix: a plain push is allowed (the override still works),
+# but hook-skipping, force and other-repo spellings are still denied.
+P="HARNESS_ALLOW_PUSH=1"
+expect_allow "$P git push origin HEAD"
+expect_allow "$P git push --force-with-lease origin feature"
 for c in "git push --no-verify origin HEAD" "git push --no-veri origin HEAD" "git -C repo push --no-verify" \
          "\"git\" push --no-verify" "git -c core.hooksPath=/dev/null push" "git -c CORE.HOOKSPATH= push" \
          "git -ccore.hooksPath=x push" "git --config-env=core.hooksPath=H push" \
          "GIT_CONFIG_PARAMETERS=\"'core.hooksPath=x'\" git push" "git config core.hooksPath /tmp/h" \
          "git config --global core.hooksPath h" "git config --unset core.hooksPath" \
          "git -C repo push --force" "/usr/bin/git push -f" "git push -fu origin x" "git push origin +main" \
-         "git.exe push --force origin main" "sh -c 'git push --no-verify'"; do
+         "git.exe push --force origin main" "sh -c 'git push --no-verify'" "git -C repo push origin feature"; do
+  case "$c" in git*push*|\"git\"*push*|/usr/bin/git*push*) c="$P $c" ;; esac
   expect_deny "$c"
 done
-unset HARNESS_ALLOW_PUSH
 
 # 4d. Hook skipping on commit, staging everything, and discarding work, in any spelling.
 for c in "git commit --no-verify -m x" "git commit -n -m x" "git commit -nm x" "git merge --no-verify x" \
