@@ -157,8 +157,17 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## install.sh
 - gitpath()
+- record()
+  doc: record REL: before the install first changes REL (a path in the target), note in $work/manifest whether it existed, and keep a copy of it, so a rollback undoes this install and nothing else.
+- linkval()
+- same()
+  doc: same A B: two links to the same place, or two files with the same bytes and the same exec bit.
+- copy_tree()
+  doc: copy_tree SRC REL: like cp -R SRC TARGET/REL, but files already identical are left alone (dates kept) and every change is recorded first. A link is copied as a link (cp -R does not follow it).
+- append_lines()
+  doc: append_lines FILE LINE...: add lines at the end of FILE (created if missing). An unterminated last line is ended first, so nothing is merged into it; a CRLF file gets CRLF lines; existing bytes stay.
 - rollback()
-  doc: On any failure from here on, put the target back as it was so a re-run works.
+  doc: On any failure from here on, undo exactly what this install changed, from its manifest, so a re-run works. No hard reset and no git clean: files the install did not touch (dirty, untracked, ignored) are left alone.
 - keep_moved()
   doc: After a successful install: files from the old skill trees that the backup lacks (git ignores them) are kept under the git dir, never committed, instead of being deleted with $work.
 - on_exit()
@@ -327,6 +336,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def render(root, patterns)
 - def main(argv)
 
+## tests/lib.sh
+- copy_gate()
+  doc: copy_gate DEST_BIN_DIR: the gate and the portable.py it imports, gate executable. Source dir: $GATE_SRC_DIR, else $HARNESS/factory/bin, else this file's ../factory/bin.
+
 ## tests/test_a2a.py
 - doc: Local A2A cards match the schema subset and name no public URL.
 - def type_ok(value, expected)
@@ -336,6 +349,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_agents_skills.sh
 - fail()
 - pass()
+
+## tests/test_bash32.sh
+- fail()
+- pass()
+- matcher()
+  doc: list ROOT: tracked shell scripts, one relative path per line. scan ROOT FILE...: one "file:line: feature: text" per bash 4+ use; exit 1 on any.
+- echo()
 
 ## tests/test_checks.sh
 - fail()
@@ -386,6 +406,16 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - setup()
 - run_hook()
 
+## tests/test_gate_portable_missing.sh
+- fail()
+- pass()
+- setup()
+  doc: setup ROOT: a git repo whose gate passes (checks.sh exits 0, no replay) with a hook transcript.
+- run()
+  doc: run NAME ROOT ARGS...: run a factory/bin script; sets out (stdout+stderr), err (stderr), code.
+- check()
+  doc: check WHAT: missing-portable failure in $code/$err/$out.
+
 ## tests/test_gitattributes.sh
 - fail()
 - pass()
@@ -400,6 +430,25 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - mkrepo()
 - commit_all()
 - clean()
+
+## tests/test_install_idempotent.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- clean()
+- snap()
+- answers()
+
+## tests/test_install_rollback.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- is()
+- fakedate()
+  doc: fakedate DIR REPO: a `date` that makes the user's edits in REPO mid-install, then prints a fixed stamp.
+- user_state()
 
 ## tests/test_instruction_files.sh
 - fail()
@@ -495,6 +544,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_promote.sh
 - fail()
 - pass()
+
+## tests/test_push_guard_spellings.sh
+- fail()
+- pass()
+- run_hook()
+  doc: run_hook ENV_VALUE CMD: ENV_VALUE "-" runs the hook with HARNESS_ALLOW_PUSH unset.
+- expect()
 
 ## tests/test_references.sh
 - fail()
