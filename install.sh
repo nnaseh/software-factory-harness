@@ -51,28 +51,53 @@ if [[ -z "$target" ]]; then
   exit 2
 fi
 
-# Git Bash on Windows: ask for real symlinks; the skill link trees fall back to copies below.
-case "$(uname -s)" in MSYS*|MINGW*|CYGWIN*) win=1; export MSYS=winsymlinks:nativestrict CYGWIN=winsymlinks:nativestrict ;; *) win=0 ;; esac
-if command -v python3 >/dev/null 2>&1; then py=python3
-elif command -v python >/dev/null 2>&1; then py=python
-elif [[ "$skip_token" -eq 0 && ( -n "$answers" || -t 0 ) ]]; then echo "install: python3 (or python) is required" >&2; exit 1; fi
+# Git Bash on Windows: ask for real symlinks (added to the user's own MSYS/CYGWIN
+# settings); the skill link trees fall back to copies below.
+case "$(uname -s)" in
+  MSYS*|MINGW*|CYGWIN*)
+    win=1
+    export MSYS="${MSYS:+$MSYS }winsymlinks:nativestrict" CYGWIN="${CYGWIN:+$CYGWIN }winsymlinks:nativestrict"
+    ;;
+  *) win=0 ;;
+esac
+# Test-run each candidate: the Windows Store and macOS Command Line Tools stubs are on PATH but do not run.
+py=""
+for cand in python3 python; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' </dev/null >/dev/null 2>&1; then
+    py=$cand
+    break
+  fi
+done
+if [[ -z "$py" && "$skip_token" -eq 0 && ( -n "$answers" || -t 0 ) ]]; then
+  echo "install: python 3.9 or newer is required; python3 and python on PATH are missing, too old, or stubs that do not run" >&2
+  exit 1
+fi
 
 HARNESS=$(cd -P "$(dirname "$0")" && pwd)
 TARGET=$(cd -P "$target" && pwd)
 # A harness checkout with core.symlinks=false holds its links as text files: rebuild the link trees as on Windows.
 rebuild=$win
-if [[ "$win" -eq 0 && -n "${py:-}" ]] && ! "$py" "$HARNESS/factory/bin/portable.py" check --root "$HARNESS" 2>/dev/null; then rebuild=1; fi
+if [[ "$win" -eq 0 && -n "$py" ]] && ! "$py" "$HARNESS/factory/bin/portable.py" check --root "$HARNESS" 2>/dev/null; then rebuild=1; fi
 
-case "$TARGET" in
-  "$HARNESS"|"$HARNESS"/*)
-    echo "install: refusing because the target is inside the harness template" >&2
-    exit 1
-    ;;
-esac
+# Compare folders, not spellings: macOS and Windows filesystems ignore case.
+inside=0
+case "$TARGET" in "$HARNESS"|"$HARNESS"/*) inside=1 ;; esac
+dir=$TARGET
+while [[ "$inside" -eq 0 ]]; do
+  if [[ "$dir" -ef "$HARNESS" ]]; then inside=1; fi
+  up=$(dirname "$dir")
+  if [[ "$up" == "$dir" ]]; then break; fi
+  dir=$up
+done
+if [[ "$inside" -eq 1 ]]; then
+  echo "install: refusing because the target is inside the harness template" >&2
+  exit 1
+fi
 
 git -C "$TARGET" rev-parse --is-inside-work-tree >/dev/null
 
-if [[ -n "$(git -C "$TARGET" status --porcelain)" ]]; then
+# --untracked-files=normal: a rollback below cleans untracked files, so none may exist, whatever the user's config hides.
+if [[ -n "$(git -C "$TARGET" status --porcelain --untracked-files=normal)" ]]; then
   echo "install: refusing because $TARGET has a dirty worktree" >&2
   exit 1
 fi
@@ -92,51 +117,123 @@ if git -C "$TARGET" remote get-url origin >/dev/null 2>&1; then
   fi
 fi
 
+gitpath() { # gitpath NAME: git's own path NAME for the target; .git may be a file (linked worktree) or core.hooksPath set
+  local p
+  p=$(git -C "$TARGET" rev-parse --git-path "$1")
+  case "$p" in /*|[A-Za-z]:*) printf '%s\n' "$p" ;; *) printf '%s\n' "$TARGET/$p" ;; esac
+}
+work=$(gitpath factory-install)
+if [[ -e "$work" ]]; then
+  echo "install: refusing because $work exists (left by an interrupted install; it may hold the old skill trees). Restore from it or remove it, then re-run." >&2
+  exit 1
+fi
+
 branch=$(git -C "$TARGET" branch --show-current)
-if [[ "$branch" != "factory/baseline" ]]; then
-  if git -C "$TARGET" show-ref --verify --quiet refs/heads/factory/baseline; then
-    echo "install: refusing because factory/baseline already exists and HEAD is $branch" >&2
-    exit 1
+# Every refusal comes before the rollback trap below: a refusal changes nothing, so it restores nothing.
+if [[ "$branch" != "factory/baseline" ]] && git -C "$TARGET" show-ref --verify --quiet refs/heads/factory/baseline; then
+  echo "install: refusing because factory/baseline already exists and HEAD is $branch" >&2
+  exit 1
+fi
+orig_head=$(git -C "$TARGET" rev-parse -q --verify HEAD || true)
+created=0
+hookfile=""
+hook_saved=0
+backup=""
+# On any failure from here on, put the target back as it was so a re-run works.
+rollback() {
+  set +e
+  echo "install: failed; restoring $TARGET" >&2
+  git -C "$TARGET" reset -q --hard 2>/dev/null || git -C "$TARGET" read-tree --empty
+  git -C "$TARGET" clean -fdq
+  [[ -n "$backup" ]] && rm -rf "$backup"
+  for rel in skills .claude/skills .agents/skills; do
+    if [[ -e "$work/moved/$rel" || -L "$work/moved/$rel" ]]; then
+      rm -rf "${TARGET:?}/$rel"
+      mkdir -p "$(dirname "$TARGET/$rel")"
+      mv "$work/moved/$rel" "$TARGET/$rel"
+    fi
+  done
+  if [[ "$hook_saved" -eq 1 ]]; then
+    rm -f "$hookfile"
+    cp -p "$work/pre-push" "$hookfile"
+  elif [[ -n "$hookfile" ]]; then
+    rm -f "$hookfile"
   fi
+  if [[ "$created" -eq 1 ]]; then
+    if [[ -n "$branch" ]]; then
+      git -C "$TARGET" symbolic-ref HEAD "refs/heads/$branch"
+    else
+      git -C "$TARGET" checkout -q --detach "$orig_head"
+    fi
+    git -C "$TARGET" branch -q -D factory/baseline 2>/dev/null
+  fi
+}
+# After a successful install: files from the old skill trees that the backup lacks (git ignores
+# them) are kept under the git dir, never committed, instead of being deleted with $work.
+keep_moved() {
+  local f rel kept
+  [[ -d "$work/moved" && -n "$backup" ]] || return 0
+  while IFS= read -r -d '' f; do
+    rel=${f#"$work/moved/"}
+    if [[ ! -e "$backup/$rel" && ! -L "$backup/$rel" ]]; then
+      kept=$(gitpath "factory-harness-kept/$stamp")
+      [[ -e "$kept" ]] && kept="$kept-$$"
+      mkdir -p "$(dirname "$kept")"
+      mv "$work/moved" "$kept"
+      echo "install: files git ignores in the old skill trees were kept, not committed: $kept"
+      return 0
+    fi
+  done < <(find "$work/moved" \( -type f -o -type l \) -print0)
+}
+on_exit() {
+  local rc=$1
+  trap - EXIT
+  if [[ "$rc" -ne 0 ]]; then rollback; else keep_moved; fi
+  rm -rf "$work"
+  exit "$rc"
+}
+mkdir -p "$work/moved"
+trap 'on_exit $?' EXIT
+trap 'exit 130' INT TERM HUP
+
+if [[ "$branch" != "factory/baseline" ]]; then
+  created=1  # factory/baseline did not exist (checked above), so a rollback may delete it
   git -C "$TARGET" switch -c factory/baseline
 fi
 
 stamp=$(date +%Y%m%d%H%M%S)
-backup="$TARGET/factory-harness-backup/$stamp"
-for rel in .claude factory guards manager tools prompts .agents .grok .harness skills; do
-  if [[ -e "$TARGET/$rel" || -L "$TARGET/$rel" ]]; then
-    mkdir -p "$backup/$rel"
-    if [[ "$win" -eq 1 ]]; then
-      if ! cp -RL "$TARGET/$rel/." "$backup/$rel/"; then
-        echo "install: warning: backup of $rel reported errors" >&2
-        # Dangling links make cp -RL fail and are not worth failing for; a missing file is.
-        if [[ "$(find -L "$TARGET/$rel" -type f | wc -l)" -ne "$(find "$backup/$rel" -type f | wc -l)" ]]; then
-          echo "install: backup of $rel is incomplete. Nothing was removed. Fix the errors above and re-run." >&2
-          exit 1
-        fi
-      fi
-    else
-      cp -R "$TARGET/$rel/." "$backup/$rel/"
-    fi
-  fi
-done
-if [[ -f "$TARGET/.harness-verify" ]]; then
-  mkdir -p "$backup"
-  cp "$TARGET/.harness-verify" "$backup/.harness-verify"
+if [[ -e "$TARGET/factory-harness-backup/$stamp" ]]; then
+  n=2
+  while [[ -e "$TARGET/factory-harness-backup/$stamp-$n" ]]; do n=$((n + 1)); done
+  stamp="$stamp-$n"
 fi
+backup="$TARGET/factory-harness-backup/$stamp"
+# Back up only what git would keep: tracked and non-ignored files, judged at their
+# own path (root-anchored rules miss the copies). Job folders and local settings never.
+# Links are copied as links (or as text holding the target), never followed.
+git -C "$TARGET" ls-files -z --cached --others --exclude-standard -- \
+  .claude factory guards manager tools prompts .agents .grok .harness skills .harness-verify >"$work/backup-list"
+while IFS= read -r -d '' rel; do
+  case "$rel" in factory/jobs/*|.claude/settings.local.json) continue ;; esac
+  src="$TARGET/$rel"
+  if [[ -d "$src" && ! -L "$src" ]]; then continue; fi  # a submodule or nested repo
+  mkdir -p "$(dirname "$backup/$rel")"
+  if [[ -L "$src" ]]; then
+    ln -s "$(readlink "$src")" "$backup/$rel" 2>/dev/null || printf '%s' "$(readlink "$src")" >"$backup/$rel"
+  else
+    cp -p "$src" "$backup/$rel"
+  fi
+done <"$work/backup-list"
 
 # One skill tree. skills/ is canonical. .agents/skills/<name> links into it.
-# .claude/skills/<name> points through .agents/skills. Remove any previous
-# copies after the backup above so this install does not leave a second tree.
-if [[ -e "$TARGET/skills" || -L "$TARGET/skills" ]]; then
-  rm -rf "$TARGET/skills"
-fi
-if [[ -e "$TARGET/.claude/skills" || -L "$TARGET/.claude/skills" ]]; then
-  rm -rf "$TARGET/.claude/skills"
-fi
-if [[ -e "$TARGET/.agents/skills" || -L "$TARGET/.agents/skills" ]]; then
-  rm -rf "$TARGET/.agents/skills"
-fi
+# .claude/skills/<name> points through .agents/skills. Move any previous
+# copies aside (kept for a rollback) so this install does not leave a second tree.
+for rel in skills .claude/skills .agents/skills; do
+  if [[ -e "$TARGET/$rel" || -L "$TARGET/$rel" ]]; then
+    mkdir -p "$(dirname "$work/moved/$rel")"
+    mv "$TARGET/$rel" "$work/moved/$rel"
+  fi
+done
 
 mkdir -p "$TARGET/.claude" "$TARGET/factory" "$TARGET/guards" "$TARGET/manager" "$TARGET/tools" "$TARGET/prompts" "$TARGET/.agents" "$TARGET/.grok" "$TARGET/.harness"
 cp -R "$HARNESS/skills" "$TARGET/skills"
@@ -181,9 +278,56 @@ cp "$HARNESS/.harness-verify" "$TARGET/.harness-verify"
 cp "$HARNESS/README.md" "$TARGET/factory/HARNESS.md"
 chmod +x "$TARGET/factory/checks.sh" "$TARGET/factory/check-patterns.sh" "$TARGET/factory/check-proof.sh" "$TARGET/factory/check-walk.sh" "$TARGET/factory/list-pattern-debt.sh" "$TARGET/factory/promote-lessons.sh" "$TARGET/factory/metrics.sh" "$TARGET/factory/swarm-health.sh" "$TARGET/factory/replay.sh" "$TARGET/factory/bin/pick-skill" "$TARGET/factory/bin/slice-context" "$TARGET/factory/bin/"* "$TARGET/guards/push-guard.sh" "$TARGET/guards/pre-push" "$TARGET/.claude/hooks/"*.sh
 
-mkdir -p "$TARGET/.git/hooks"
-cp "$HARNESS/guards/pre-push" "$TARGET/.git/hooks/pre-push"
-chmod +x "$TARGET/.git/hooks/pre-push"
+# rel_in PATH DIR: print PATH relative to DIR and succeed when PATH is DIR or inside it.
+# Compares folders, not spellings (/tmp and /private/tmp, C:/ and /c/, case); links are resolved first.
+rel_in() {
+  local d=$1 rest="" up
+  while [[ ! -d "$d" ]]; do rest="/$(basename "$d")$rest"; d=$(dirname "$d"); done
+  d=$(cd -P "$d" && pwd -P)
+  while :; do
+    if [[ "$d" -ef "$2" ]]; then printf '%s\n' "${rest#/}"; return 0; fi
+    up=$(dirname "$d")
+    if [[ "$up" == "$d" ]]; then return 1; fi
+    rest="/$(basename "$d")$rest"
+    d=$up
+  done
+}
+# The hook goes where git runs it: core.hooksPath, or the common hooks dir of a linked worktree.
+# Only inside this repo (its git dir or its worktree): a shared hooks folder serves other repos too.
+hooks=$(gitpath hooks)
+common=$(git -C "$TARGET" rev-parse --git-common-dir)
+case "$common" in /*|[A-Za-z]:*) ;; *) common="$TARGET/$common" ;; esac
+hook_rel=""
+if rel_in "$hooks" "$common" >/dev/null; then
+  hooks_in=gitdir
+elif hook_rel=$(rel_in "$hooks" "$TARGET"); then
+  hooks_in=tree
+else
+  hooks_in=""
+  echo "install: did not install the pre-push hook: core.hooksPath is $hooks, outside this repo, and other repos may use that folder." >&2
+  echo "install: to add it by hand, copy $TARGET/guards/pre-push to $hooks/pre-push (it then runs for every repo using that folder), or give this repo its own: git -C $TARGET config core.hooksPath .githooks and re-run." >&2
+fi
+if [[ -n "$hooks_in" ]]; then
+  hookfile="$hooks/pre-push"
+  mkdir -p "$hooks"
+  if [[ -e "$hooks/pre-push" || -L "$hooks/pre-push" ]]; then
+    cp -p "$hooks/pre-push" "$work/pre-push"
+    hook_saved=1
+    if ! cmp -s "$hooks/pre-push" "$HARNESS/guards/pre-push"; then
+      mkdir -p "$backup/git-hooks"
+      cp -p "$hooks/pre-push" "$backup/git-hooks/pre-push"
+      echo "install: backed up the existing pre-push hook to factory-harness-backup/$stamp/git-hooks/pre-push"
+    fi
+  fi
+  rm -f "$hookfile"
+  cp "$HARNESS/guards/pre-push" "$hookfile"
+  chmod +x "$hookfile"
+  # A hooks dir inside the worktree (core.hooksPath=.githooks) is tracked content: commit the hook too.
+  if [[ "$hooks_in" == tree ]]; then
+    hook_rel="${hook_rel:+$hook_rel/}pre-push"
+    if ! git -C "$TARGET" check-ignore -q -- "$hook_rel"; then git -C "$TARGET" add -- "$hook_rel"; fi
+  fi
+fi
 
 ignore="$TARGET/.gitignore"
 touch "$ignore"
@@ -193,23 +337,46 @@ for line in '/factory/jobs/' '/.worktrees/' '__pycache__/'; do
   fi
 done
 
+# Keep the installed scripts LF on Windows checkouts (core.autocrlf=true breaks bash). Append once; keep the user's lines.
+attrs="$TARGET/.gitattributes"
+if ! grep -Fxq '# factory-harness: begin' "$attrs" 2>/dev/null; then
+  if [[ -s "$attrs" && -n "$(tail -c 1 "$attrs")" ]]; then echo >>"$attrs"; fi
+  printf '%s\n' '# factory-harness: begin' '# The harness scripts need LF line endings.' \
+    '/.claude/** text=auto eol=lf' '/.agents/** text=auto eol=lf' '/.grok/** text=auto eol=lf' \
+    '/.harness/** text=auto eol=lf' '/.harness-verify text eol=lf' '/factory/** text=auto eol=lf' \
+    '/factory/bin/* text eol=lf' '/guards/** text eol=lf' '/manager/** text=auto eol=lf' \
+    '/prompts/** text=auto eol=lf' '/skills/** text=auto eol=lf' '/tools/** text=auto eol=lf' \
+    '/scripts/map_repo.py text eol=lf' '# factory-harness: end' >>"$attrs"
+fi
+
 if [[ "$skip_token" -eq 1 ]]; then
   echo "install: skipped token-setup (--skip-token-setup)"
 elif [[ -n "$answers" ]]; then
   "$py" "$TARGET/factory/bin/token-setup" --project "$TARGET" --answers "$answers"
 elif [[ -t 0 ]]; then
-  "$py" "$TARGET/factory/bin/token-setup" --project "$TARGET"
+  # Under mintty bash sees a terminal but native Python sees a pipe; token-setup then asks nothing and exits 2.
+  if "$py" "$TARGET/factory/bin/token-setup" --project "$TARGET"; then rc=0; else rc=$?; fi
+  if [[ "$rc" -eq 2 ]]; then
+    echo "install: token-setup did not finish (exit 2: Python found no terminal to ask in, or it stopped with the message above). Skipped; the install continues. Re-run $py factory/bin/token-setup --project $TARGET --answers FILE."
+  elif [[ "$rc" -ne 0 ]]; then
+    exit "$rc"
+  fi
 else
   echo "install: skipped token-setup (no TTY and no --answers file). Re-run factory/bin/token-setup --project $TARGET --answers FILE."
 fi
 
-git -C "$TARGET" add .claude factory guards .gitignore manager tools prompts .agents .grok .harness .harness-verify skills
+git -C "$TARGET" add .claude factory guards .gitignore .gitattributes manager tools prompts .agents .grok .harness .harness-verify skills
 for rel in AGENTS.md CLAUDE.md GEMINI.md CODE_MAP.md scripts .geminiignore; do
   if [[ -e "$TARGET/$rel" ]]; then
     git -C "$TARGET" add -- "$rel"
   fi
 done
-if [[ -d "$TARGET/factory-harness-backup/$stamp" ]]; then
+# token-setup writes a CLAUDE.md pointer beside each nested AGENTS.md.
+git -C "$TARGET" ls-files -z --others --exclude-standard -- ':(glob)**/CLAUDE.md' >"$work/pointers"
+while IFS= read -r -d '' rel; do
+  git -C "$TARGET" add -- "$rel"
+done <"$work/pointers"
+if [[ -d "$backup" ]] && ! git -C "$TARGET" check-ignore -q -- "factory-harness-backup/$stamp"; then
   git -C "$TARGET" add "factory-harness-backup/$stamp"
 fi
 

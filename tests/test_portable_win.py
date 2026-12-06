@@ -119,6 +119,8 @@ def materializer():
         text_link(repo, ".claude/all", "../.agents/skills")
         text_link(repo, "notes/skill", "../skills/x/SKILL.md")
         assert portable.follow(repo / ".claude/skills/x/SKILL.md") == repo / "skills/x/SKILL.md"
+        (repo / "big").write_text("a" * 5000)  # too big to be a stand-in: never read as a link
+        assert portable.follow(repo / "big" / "x") == repo / "big" / "x"
         assert quiet_main(["check", "--root", str(repo)]) == 1
         done = portable.materialize(repo)
         assert len(done) == 4, done
@@ -284,7 +286,7 @@ def job_cost_lookup():
             assert (total, unpriced) == (2.0, []), (total, unpriced)
 
             # Windows: job folder known as C:\...\Temp\..., transcript logged by Git Bash as /tmp/....
-            temp = "C:\\Users\\zmac\\AppData\\Local\\Temp"
+            temp = "C:\\Users\\someuser\\AppData\\Local\\Temp"
             for name, job_id in (("agent-1", "001-ui"), ("agent-2", "001-ui-2")):
                 lines = [{"message": {"content": f"Job folder: /tmp/harness-r3-jobc/repo/factory/jobs/{job_id}/ go"}},
                          {"type": "assistant", "message": {"id": name, "model": "claude-sonnet-5-5", "usage": usage}}]
@@ -314,7 +316,7 @@ def job_cost_lookup():
 
 def win_tmp_alias():
     """Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches."""
-    temp = "C:\\Users\\zmac\\AppData\\Local\\Temp"
+    temp = "C:\\Users\\someuser\\AppData\\Local\\Temp"
     rest = "\\harness-r3-jobc\\repo\\factory\\jobs\\001-ui"
     win = temp + rest
     tmp_line = "Job folder: /tmp" + rest.replace("\\", "/") + "/"
@@ -329,7 +331,7 @@ def win_tmp_alias():
                 out = temp + arg[4:].replace("/", "\\")
             else:
                 fwd = arg.replace("\\", "/")[len(temp):]
-                out = ("/tmp" if u_to_tmp else "/c/Users/zmac/AppData/Local/Temp") + fwd
+                out = ("/tmp" if u_to_tmp else "/c/Users/someuser/AppData/Local/Temp") + fwd
             return subprocess.CompletedProcess(argv, 0, out + "\n", "")
         return run
 
@@ -393,6 +395,33 @@ def win_tmp_alias():
     print("PASS: Windows Temp folder also matches its Git Bash /tmp spelling; POSIX never calls cygpath")
 
 
+def win_short_temp():
+    """TEMP given as an 8.3 short name (SOMEUS~1) still yields the /tmp alias for the long path, and back."""
+    short = "C:\\Users\\SOMEUS~1\\AppData\\Local\\Temp"
+    long = "C:\\Users\\someuser.name\\AppData\\Local\\Temp"
+    rest = "\\harness-r3-jobc\\repo\\factory\\jobs\\001-ui"
+    real = (portable.subprocess.run, getattr(portable, "_long_path", None))
+
+    def run_for(tmp_native):
+        def run(argv, **kwargs):
+            flag, arg = argv[1:]
+            out = tmp_native if (flag, arg) == ("-w", "/tmp") else "/c/" + arg[3:].replace("\\", "/")
+            return subprocess.CompletedProcess(argv, 0, out + "\n", "")
+        return run
+
+    portable._long_path = lambda p: p.replace("SOMEUS~1", "someuser.name")
+    try:
+        for tmp_native, job in ((short, long + rest), (long, short + rest)):
+            portable.subprocess.run = run_for(tmp_native)
+            assert "/tmp" + rest.replace("\\", "/") in portable.path_spellings(job, windows=True), (tmp_native, job)
+            needle = re.compile("Job folder: " + portable.path_regex(job, windows=True))
+            assert needle.search("Job folder: /tmp" + rest.replace("\\", "/") + "/ go"), (tmp_native, job)
+    finally:
+        portable.subprocess.run, portable._long_path = real
+    assert portable._long_path(short) == short or os.name == "nt"  # identity off Windows
+    print("PASS: 8.3 short Temp name still matches the /tmp spelling")
+
+
 token_setup_batch()
 materializer()
 win_paths()
@@ -400,4 +429,5 @@ job_folder()
 token_setup_posix_paths()
 job_cost_lookup()
 win_tmp_alias()
+win_short_temp()
 print("ALL PASS")

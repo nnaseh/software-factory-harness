@@ -20,9 +20,9 @@ else
   label="$window"
 fi
 
-commits=$(git rev-list --count "${since[@]}" HEAD)
-merged_prs=$(git log --format='%s' "${since[@]}" HEAD | grep -c -E '^(Merge pull request |Merge branch )' || true)
-reverts=$(git log --format='%s' "${since[@]}" HEAD | grep -c -E '^Revert ' || true)
+commits=$(git rev-list --count ${since[@]+"${since[@]}"} HEAD)
+merged_prs=$(git log --format='%s' ${since[@]+"${since[@]}"} HEAD | grep -c -E '^(Merge pull request |Merge branch )' || true)
+reverts=$(git log --format='%s' ${since[@]+"${since[@]}"} HEAD | grep -c -E '^Revert ' || true)
 
 if [[ "$commits" -eq 0 ]]; then
   rate="n/a"

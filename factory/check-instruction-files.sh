@@ -20,11 +20,16 @@ is_surface() {
     .claude/settings.json) return 0 ;;
     .claude/hooks|.claude/hooks/*) return 0 ;;
     .claude/agents|.claude/agents/*) return 0 ;;
+    .claude/skills|.claude/skills/*) return 0 ;;
+    skills|skills/*) return 0 ;;
     .grok|.grok/*) return 0 ;;
     .codex|.codex/*) return 0 ;;
     .agents|.agents/*) return 0 ;;
     .github/workflows|.github/workflows/*) return 0 ;;
     guards|guards/*) return 0 ;;
+    # checks.d replaces the auto-detected checks; the others decide what the checks run and allow.
+    .harness/checks.d|.harness/checks.d/*) return 0 ;;
+    .harness-verify|.harness/banned-patterns.tsv|.harness/pattern-allow.tsv) return 0 ;;
   esac
   return 1
 }
@@ -51,9 +56,15 @@ hash_tree() {
   local digest h
   digest=$(
     cd "$root"
-    find . -name .git -prune -o -type f -print | sed 's|^\./||' | sort | while IFS= read -r rel; do
+    # Links are hashed by their target text, the same bytes a Windows text-pointer
+    # checkout stores. Edits made through a link land in skills/, hashed as files.
+    find . -name .git -prune -o \( -type f -o -type l \) -print | sed 's|^\./||' | sort | while IFS= read -r rel; do
       if is_surface "$rel"; then
-        h=$(sha256_of "$rel") || exit 1  # errexit is off in here; fail closed by hand
+        if [[ -L "$rel" ]]; then
+          h=$(printf '%s' "$(readlink "$rel")" | sha256_of) || exit 1
+        else
+          h=$(sha256_of "$rel") || exit 1  # errexit is off in here; fail closed by hand
+        fi
         printf '%s %s  %s\n' "$rel" "$h" "$rel"
       fi
     done

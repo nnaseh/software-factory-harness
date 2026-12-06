@@ -16,7 +16,7 @@ code or any other file. `factory/bin/job` refuses the approver hand-off unless
 `round-N/verifier.md` is `VERIFIER: PASS` for this HEAD. Do not treat a missing
 or failing verifier as a pass.
 
-Naseh harness override: you never merge. Auto-merge is off. Every job ends as
+Owner's harness override: you never merge. Auto-merge is off. Every job ends as
 a ready pull request labeled `factory:needs-human`. The owner merges. Do not
 run a merge, do not push, do not mark anything merged, and do not set
 `HARNESS_ALLOW_PUSH`.

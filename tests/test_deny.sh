@@ -23,6 +23,8 @@ expect_deny() {
   set -e
   [[ "$code" -eq 0 ]] || fail "hook exited $code for: $cmd"
   grep -q '"decision": "deny"' <<<"$out" || fail "not denied: $cmd ($out)"
+  # A parser crash also denies; it must not stand in for the rule under test.
+  if grep -q 'could not parse command' <<<"$out"; then fail "denied only by a parser crash: $cmd ($out)"; fi
   pass "denied: $cmd"
 }
 
@@ -88,6 +90,121 @@ expect_deny "source app/.env"
 # A normal command is not denied.
 expect_allow "printf ok"
 
+# 4b. Push with HARNESS_ALLOW_PUSH unset: every spelling of git is denied.
+unset HARNESS_ALLOW_PUSH
+for c in "/usr/bin/git push origin HEAD" "./git push" "command git push" "exec git push" "env git push" \
+         "env -i PATH=/usr/bin git push" "FOO=1 git push" "HARNESS_ALLOW_PUSH=1 git push" "\\git push" \
+         "\"git\" push" "'git' push" "g'i't push" "g\"i\"t push" "GIT push" "git -C repo push" \
+         "git -c user.name=x push" "git --no-pager push" "git --git-dir=.git push" "git.exe push" "Git.exe push" \
+         "\"C:\\Program Files\\Git\\bin\\git.exe\" push" "C:/Git/bin/git.exe push" "sh -c 'git push'" \
+         "bash -lc \"git push origin HEAD\"" "eval git push" "echo \$(git push)" "echo \"\$(git push)\"" \
+         "echo \`git push\`" "printf ok; git push" "printf ok && git push" "printf ok
+git push" "(git push)" "sudo -u me git push" "timeout 5 git push" "git push 2>/dev/null"; do
+  expect_deny "$c"
+done
+
+# 4c. With HARNESS_ALLOW_PUSH=1: a plain push is allowed (the override still works),
+# but hook-skipping and force spellings are still denied.
+export HARNESS_ALLOW_PUSH=1
+expect_allow "git push origin HEAD"
+expect_allow "git -C repo push origin feature"
+expect_allow "git push --force-with-lease origin feature"
+for c in "git push --no-verify origin HEAD" "git push --no-veri origin HEAD" "git -C repo push --no-verify" \
+         "\"git\" push --no-verify" "git -c core.hooksPath=/dev/null push" "git -c CORE.HOOKSPATH= push" \
+         "git -ccore.hooksPath=x push" "git --config-env=core.hooksPath=H push" \
+         "GIT_CONFIG_PARAMETERS=\"'core.hooksPath=x'\" git push" "git config core.hooksPath /tmp/h" \
+         "git config --global core.hooksPath h" "git config --unset core.hooksPath" \
+         "git -C repo push --force" "/usr/bin/git push -f" "git push -fu origin x" "git push origin +main" \
+         "git.exe push --force origin main" "sh -c 'git push --no-verify'"; do
+  expect_deny "$c"
+done
+unset HARNESS_ALLOW_PUSH
+
+# 4d. Hook skipping on commit, staging everything, and discarding work, in any spelling.
+for c in "git commit --no-verify -m x" "git commit -n -m x" "git commit -nm x" "git merge --no-verify x" \
+         "git add -A" "git add --all" "git add ." "git add ./" "git add :/" "git add -Av" "git -C repo add -A" \
+         "/usr/bin/git add ." "\"git\" add -A" "git add docs/a.md ." "git -C repo reset --hard" \
+         "\\git reset --hard HEAD~1" "git -C repo clean -fd" "\"git\" checkout -- ."; do
+  expect_deny "$c"
+done
+
+# 4e. Harmless commands that mention git, push or hooksPath stay allowed.
+for c in "git status" "git log --grep=push" "git log --oneline -n 5" "echo \"git push\"" \
+         "printf 'git push\\n'" "git commit -m \"fix the push docs\"" "git commit -m 'git push later'" \
+         "git commit --amend --no-edit" "git add docs/a.md" "git add .harness/findings.log" \
+         "git add -p docs/a.md" "git diff -- ." "git config --get core.hooksPath" "git config core.hooksPath" \
+         "grep -n core.hooksPath install.sh" "ls ./docs" "gitk --all" "printf '# git push'"; do
+  expect_allow "$c"
+done
+
+# 4f. A malformed event fails closed; an event with no command is allowed.
+for bad in 'not json' '' '["git status"]' '{"tool_input":["git status"]}' \
+           '{"tool_input":{"command":["git","commit","--no-verify"]}}'; do
+  set +e
+  bad_out=$(printf '%s' "$bad" | bash "$HOOK" 2>&1)
+  bad_code=$?
+  set -e
+  [[ "$bad_code" -eq 0 ]] || fail "hook exited $bad_code on a malformed event: $bad"
+  grep -q '"decision": "deny"' <<<"$bad_out" || fail "malformed event was let through: '$bad' ($bad_out)"
+done
+pass "malformed event JSON is denied"
+none_out=$(printf '%s' '{"tool_input":{"file_path":"x"}}' | bash "$HOOK")
+[[ -z "$none_out" ]] || fail "an event with no command was denied: $none_out"
+pass "an event with no command is allowed"
+
+# 4g. Shell keywords and grouping before git, and # inside or after a word.
+for c in "{ git push; }" "if true; then git push; fi" "for x in a; do git push; done" \
+         "while true; do git push; done" "until false; do git push; done" "! git push" \
+         "if false; then :; else git push; fi" "time git push" "git status # note
+git push" "echo a#b
+git push"; do
+  expect_deny "$c"
+done
+
+# 4h. Unbalanced quotes (an apostrophe in a heredoc) fall back to a line match that still
+# catches hook skipping and staging everything; the everyday heredoc commit stays allowed.
+heredoc="cat <<EOF > f
+don't
+EOF
+"
+for c in "${heredoc}git commit --no-verify -m x" "${heredoc}git commit --no-veri -m x" "${heredoc}git add -A" \
+         "${heredoc}git add --all" "${heredoc}git add ." "${heredoc}git -c core.hooksPath=x commit -m x" \
+         "${heredoc}git push"; do
+  expect_deny "$c"
+done
+expect_allow "git commit -m \"\$(cat <<'EOF'
+Fix the push guard
+
+it's done
+EOF
+)\""
+expect_allow "${heredoc}git commit -m x"
+
+# 4i. A value attached to a commit option is not read as -n.
+for c in "git commit -mnote" "git commit -m note -uno"; do
+  expect_allow "$c"
+done
+for c in "git commit -nm x" "git commit -vn -m x"; do
+  expect_deny "$c"
+done
+
+# 4j. git anywhere in a segment, not only in command position. An unquoted
+# "echo git push" is denied as the accepted cost; quoted forms stay allowed (4e).
+for c in "2>/dev/null git commit --no-verify -m x" "arch -arm64 git commit --no-verify -m x" \
+         "find . -maxdepth 0 -exec git commit --no-verify -m x +" \
+         "git -c alias.ci=\"commit --no-verify\" ci -m x" "git --config-env=alias.ci=X ci -m x" \
+         "\$'git' commit --no-verify -m x" "/usr/libexec/git-core/git-commit --no-verify -m x" \
+         "git-add -A" "git commit \\
+--no-verify -m x" "echo \"\$(true
+git commit --no-verify -m x)\"" \
+         "export GIT_CONFIG_PARAMETERS=\"'core.hooksPath=/dev/null'\"; git commit -m x" \
+         "declare GIT_CONFIG_PARAMETERS=\"'core.hooksPath=x'\"" \
+         "2>/dev/null git push" "arch -arm64 git push" "find . -maxdepth 0 -exec git push +" \
+         "\$'git' push" "/usr/libexec/git-core/git-push origin HEAD" "git \\
+push origin HEAD" "echo git push" "printf ok # git push"; do
+  expect_deny "$c"
+done
+
 # 5. Approver still has no auto-merge, and factory:needs-human is required.
 python3 - "$HARNESS" <<'PY'
 import json, sys
@@ -112,7 +229,11 @@ for path in [
     assert "gh pr merge" not in text, path
 approver = (root / ".claude/agents/approver.md").read_text()
 assert "ESCALATE" in approver and "APPROVE" not in approver
-print("approver has no auto-merge; factory:needs-human is required")
+assert "Owner's harness override:" in approver, "approver.md names the owner generically"
+deny_rules = json.loads((root / ".claude/settings.json").read_text())["permissions"]["deny"]
+for rule in ("Read(**/.env)", "Read(**/.env.*)"):
+    assert rule in deny_rules, f"settings.json permissions.deny lacks {rule}"
+print("approver has no auto-merge; factory:needs-human is required; Read of .env is denied")
 PY
 pass "5 approver has no auto-merge and factory:needs-human is required"
 

@@ -71,10 +71,13 @@ bare() { # bare <dir> <cmd>...: a PATH dir linking only the named commands
   return 0
 }
 bare "$tmp/nb" sha256sum
-[[ -e "$tmp/nb/sha256sum" ]] || fail "no sha256sum on this machine to test with"
-got2=$(PATH="$tmp/nb" "$tmp/nb/bash" "$HARNESS/factory/check-instruction-files.sh" --hash "$fix")
-[[ "$got2" == "$want" ]] || fail "sha256sum digest $got2 != $want"
-pass "--hash works with sha256sum and no shasum"
+if [[ -e "$tmp/nb/sha256sum" ]]; then
+  got2=$(PATH="$tmp/nb" "$tmp/nb/bash" "$HARNESS/factory/check-instruction-files.sh" --hash "$fix")
+  [[ "$got2" == "$want" ]] || fail "sha256sum digest $got2 != $want"
+  pass "--hash works with sha256sum and no shasum"
+else
+  echo "SKIP: no sha256sum on this machine; the sha256sum branch is not exercised"
+fi
 
 bare "$tmp/np" python3 python
 got3=$(PATH="$tmp/np" "$tmp/np/bash" "$HARNESS/factory/check-instruction-files.sh" --hash "$fix")

@@ -42,6 +42,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: `path` as a str this OS can open: on Windows, /c/foo and /cygdrive/c/foo become C:\foo.
 - def _cygpath(flag, text)
   doc: `cygpath flag text`, stripped; "" when cygpath is missing or fails.
+- def _long_path(path)
+  doc: `path` with Windows 8.3 short names expanded; unchanged elsewhere or when it does not exist.
 - def _posix_spellings(native)
   doc: Git Bash spellings of native Windows path `native`: `cygpath -u`, and /tmp/... under /tmp's folder.
 - def same_path(a, b, windows=None)
@@ -73,7 +75,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - has_text()
 - is_allowed()
 - marker_state()
-  doc: Echo "ok" if the text has an inline marker with a reason, "noreason" if the marker has none.
+  doc: Inline exception: a comment `harness-allow: <reason>` on the matching line or the line before. marker_state TEXT REGEX echoes "ok" when TEXT holds a valid marker for REGEX, nothing when it has no marker, else why the marker is void: notcomment, noreason or codereason. A marker counts only as a comment: its leader (#, //, /*, <!-- or --) starts the line or follows a space, and the code before it has balanced quotes, so a marker inside a string, identifier or URL is not one. The reason ends at the comment's closer and must not be the banned code.
+- pattern_hits()
 
 ## factory/check-proof.sh
 
@@ -81,7 +84,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/checks.sh
 - run()
+- need_python()
 - need_pytest()
+- is_pytest_file()
+  doc: A pytest-style file imports pytest (whatever its runner: pytest.main() exits 0 unless its result is passed to sys.exit), or defines test functions with no runner: as a plain script it would exit 0.
 
 ## factory/evals/README.md
 - # Local eval cases
@@ -145,7 +151,15 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - block()
 
 ## install.sh
+- gitpath()
+- rollback()
+  doc: On any failure from here on, put the target back as it was so a re-run works.
+- keep_moved()
+  doc: After a successful install: files from the old skill trees that the backup lacks (git ignores them) are kept under the git dir, never committed, instead of being deleted with $work.
+- on_exit()
 - link_or_copy()
+- rel_in()
+  doc: rel_in PATH DIR: print PATH relative to DIR and succeed when PATH is DIR or inside it. Compares folders, not spellings (/tmp and /private/tmp, C:/ and /c/, case); links are resolved first.
 
 ## interop/a2a/MAPPING.md
 - # A2A records to manager records
@@ -324,8 +338,21 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fixture()
   doc: fixture: a fresh tree with stubbed pattern/proof gates; sets $fx.
 - run_checks()
-  doc: run_checks [PATH]: sets $out and $code.
+  doc: run_checks [PATH]: runs the fixture's checks.sh from inside the fixture; sets $out and $code.
 - log()
+- signal()
+  doc: Real pytest signals, each with a passing pytest-style test.
+
+## tests/test_checks_worktree.sh
+- fail()
+- pass()
+- make_main()
+  doc: make_main NAME EXIT: a main checkout with the check scripts, the gate, and tests/ok.sh exiting EXIT.
+- add_worktree()
+  doc: add_worktree NAME EXIT: a linked worktree on branch job whose tests/ok.sh exits EXIT; sets wt.
+- run_in()
+  doc: run_in DIR MAIN: run MAIN's checks.sh with DIR as the working directory; sets out and code.
+- gate()
 
 ## tests/test_deny.sh
 - fail()
@@ -349,11 +376,26 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - setup()
 - run_hook()
 
+## tests/test_gitattributes.sh
+- fail()
+- pass()
+
 ## tests/test_guards.sh
 - fail()
 - pass()
 
+## tests/test_install.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- clean()
+
 ## tests/test_instruction_files.sh
+- fail()
+- pass()
+
+## tests/test_job_cost.sh
 - fail()
 - pass()
 
@@ -419,6 +461,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: job's transcript lookup: slug from one spelling of the repo, Job folder line in another.
 - def win_tmp_alias()
   doc: Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches.
+- def win_short_temp()
+  doc: TEMP given as an 8.3 short name (SOMEUS~1) still yields the /tmp alias for the long path, and back.
 
 ## tests/test_promote.sh
 - fail()
@@ -427,6 +471,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_references.sh
 - fail()
 - pass()
+- scan()
+- fixture()
+  doc: fixture LABEL REL CONTENT: a temp repo with one staged file.
+- expect_caught()
 
 ## tests/test_rtk_wrap.sh
 - fail()
@@ -454,7 +502,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - class Handler
 - def do_POST(self)
 - def log_message(self, fmt, *args)
-- def run_cli(tmp, extra)
+- class ProxyHandler
+- def _any(self)
+- def log_message(self, fmt, *args)
+- def run_cli(tmp, extra, env=None)
 - def inject(url, body)
 
 ## tests/test_swarm.sh
@@ -485,12 +536,18 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - new_job()
 - route()
 - return()
+- pick()
+  doc: --- reviewer steps get their review skill ----------------------------------
+- has_baseline()
 
 ## tests/test_verifier.sh
 - fail()
 - pass()
 - job()
 - bundle()
+
+## tests/test_verify_harness.py
+- doc: tools/verify_harness.py: a copied skill dir must match in every file, and the
 
 ## tests/test_walk.sh
 - fail()
@@ -548,6 +605,9 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## tools/verify_harness.py
 - doc: Check this harness template: hook syntax, in-repo redaction, and the shared gate.
+- def check_toml(text)
+  doc: Tiny TOML check: comments, [tables], and key = value where value is JSON-shaped.
+- def same_tree(a, b)
 - def link_ok(link, target, canon)
 
 ## tools/verify_manager.py

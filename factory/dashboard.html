@@ -374,6 +374,11 @@ function links(job) {
   return out.join('')
 }
 
+// Same marking as `job summary`: a model with no price adds nothing, so the sum is partial.
+function costText(job) {
+  return `$${Number(job.cost_usd).toFixed(2)}${job.unpriced_models?.length ? ' + unpriced' : ''}`
+}
+
 function card(job, rounds) {
   const live = LIVE.has(job.stage)
   const human = job.stage === 'needs-human'
@@ -385,7 +390,7 @@ function card(job, rounds) {
   const risk = job.intake?.risk
   const meta = [
     risk ? `<span class="risk-${esc(risk)}">${esc(risk)}</span>` : '',
-    `<span>$${Number(job.cost_usd).toFixed(2)}</span>`,
+    `<span>${esc(costText(job))}</span>`,
     `<span>${elapsed(job)}</span>`,
   ].join('')
   return `
@@ -430,7 +435,9 @@ async function render() {
   }
   const running = jobs.filter((j) => LIVE.has(j.stage)).length
   const cost = jobs.reduce((sum, j) => sum + Number(j.cost_usd), 0)
+  const unpriced = [...new Set(jobs.flatMap((j) => j.unpriced_models || []))].sort()
   $('totals').textContent = `${running} running · $${cost.toFixed(2)} API-equivalent`
+    + (unpriced.length ? ` · PARTIAL, unpriced models: ${unpriced.join(', ')}` : '')
 }
 
 async function poll() {
@@ -503,7 +510,7 @@ const firstLines = new Map()
 async function refreshDrawer() {
   const job = jobs.find((j) => j.id === openJobId)
   if (!job) return
-  $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · $${Number(job.cost_usd).toFixed(2)} · ${elapsed(job)}`
+  $('d-num').textContent = `${job.id} · ${job.stage}${job.round ? ` · round ${job.round}` : ''} · ${costText(job)} · ${elapsed(job)}`
   $('d-title').textContent = job.title
   $('d-links').innerHTML = links(job)
 

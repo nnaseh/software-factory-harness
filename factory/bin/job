@@ -293,34 +293,35 @@ def cost_usd(job):
     total = 0.0
     unpriced = set()
     paths = [p for d in transcripts_dirs() for p in d.glob("*/subagents/agent-*.jsonl")]
+    # One seen-set across files and slug folders: a copied transcript must not count twice.
+    usage_by_message = {}
     for path in dict.fromkeys(paths):
         with path.open() as f:
             first = f.readline()
             if not first or not needle.search(prompt_text(first)):
                 continue
-            usage_by_message = {}
             for line in f:
                 entry = json.loads(line)
                 msg = entry.get("message")
                 if entry.get("type") == "assistant" and isinstance(msg, dict) and msg.get("usage"):
                     usage_by_message[msg["id"]] = (msg["model"], msg["usage"])
-        for model, u in usage_by_message.values():
-            tokens = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
-                      + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0))
-            if tokens == 0:
-                continue
-            p = prices.get(model)
-            if not isinstance(p, dict) or not all(isinstance(p.get(k), (int, float)) for k in PRICE_KEYS):
-                unpriced.add(model)  # left out of the total, which is then partial
-                continue
-            split = u.get("cache_creation") or {}
-            write_1h = split.get("ephemeral_1h_input_tokens", 0)
-            write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
-            total += (u.get("input_tokens", 0) * p["input"]
-                      + u.get("output_tokens", 0) * p["output"]
-                      + write_5m * p["cache_write_5m"]
-                      + write_1h * p["cache_write_1h"]
-                      + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
+    for model, u in usage_by_message.values():
+        tokens = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
+                  + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0))
+        if tokens == 0:
+            continue
+        p = prices.get(model)
+        if not isinstance(p, dict) or not all(isinstance(p.get(k), (int, float)) for k in PRICE_KEYS):
+            unpriced.add(model)  # left out of the total, which is then partial
+            continue
+        split = u.get("cache_creation") or {}
+        write_1h = split.get("ephemeral_1h_input_tokens", 0)
+        write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
+        total += (u.get("input_tokens", 0) * p["input"]
+                  + u.get("output_tokens", 0) * p["output"]
+                  + write_5m * p["cache_write_5m"]
+                  + write_1h * p["cache_write_1h"]
+                  + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
     return round(total, 2), sorted(unpriced)
 
 

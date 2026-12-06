@@ -6,8 +6,11 @@ Usage:
   gate <job-id> --merge    same, as round-N/merge-checks.md (job merge runs it)
   gate --hook              builder SubagentStop hook: run the checks once, exit 2 on failure
 
-The gate runs the main checkout's factory/checks.sh inside the job's worktree,
-so a branch can't change the checks it is judged by. stop-verify runs the same
+The gate runs the main checkout's factory/checks.sh with the job's worktree
+(or, for the replay, the clean checkout) as its working directory. checks.sh
+checks that tree: the branch's own tests run, while the script, its pattern
+rules and its eval runner come from the main checkout, so a branch can't change
+how it is judged. stop-verify runs the same
 factory/checks.sh. checks.sh runs factory/check-proof.sh when that file is
 installed: proof paths are checked on disk (existence and non-empty size) and
 their contents are not copied into this report. The gate runs check-proof.sh

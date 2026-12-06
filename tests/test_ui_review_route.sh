@@ -153,6 +153,19 @@ assert j["unpriced_models"] == ["claude-fable-5-2", "claude-halfnull-1", "claude
 PY
 pass "price reader: null entry and null price value are reported unpriced"
 
+# The dashboard marks a partial cost the way `job summary` does.
+dash="$HARNESS/factory/dashboard.html"
+grep -qF 'PARTIAL, unpriced models: ' "$dash" || fail "dashboard total is never marked partial"
+if command -v node >/dev/null 2>&1; then
+  fn=$(python3 -c 'import re,sys; print(re.search(r"^function costText\(job\) \{.*?^\}", open(sys.argv[1]).read(), re.S | re.M).group(0))' "$dash")
+  got=$(node -e "$fn
+console.log(costText({cost_usd: 2, unpriced_models: ['claude-fable-5-2']}) + '|' + costText({cost_usd: 2}))")
+  [[ "$got" == '$2.00 + unpriced|$2.00' ]] || fail "dashboard cost text: $got"
+  pass "dashboard: card and drawer cost read '\$2.00 + unpriced' when a model is unpriced; total says PARTIAL"
+else
+  echo "SKIP: dashboard costText run (node not installed); static check passed"
+fi
+
 # --- docs, agent definition, playbook ---------------------------------------
 [[ -f "$HARNESS/skills/factory-mode/playbooks/greenfield-ui-review.md" ]] || fail "greenfield playbook is missing"
 grep -q 'skills/.*SKILL.md' "$HARNESS/skills/factory-mode/playbooks/greenfield-ui-review.md" && fail "playbook tells the reviewer to load another skill"
@@ -164,10 +177,55 @@ for f in .claude/agents/reviewer-ui.md .claude/agents/reviewer-ux.md manager/rol
   grep -q 'greenfield-ui-review.md' "$HARNESS/$f" || fail "$f does not name the greenfield playbook"
 done
 for f in .claude/agents/reviewer-ui.md .claude/agents/reviewer-ux.md; do
-  grep -qF 'visual-parity.md` when `proof/baseline/` is present and non-empty, otherwise only `skills/factory-mode/playbooks/greenfield-ui-review.md`' "$HARNESS/$f" \
-    || fail "$f opens visual-parity without the baseline condition"
+  grep -qF 'Run `bash factory/check-proof.sh --root <worktree> --has-baseline`. Open only `skills/factory-mode/playbooks/visual-parity.md` when it prints `baseline: yes`' "$HARNESS/$f" \
+    || fail "$f does not gate visual-parity on check-proof.sh --has-baseline"
+  grep -qF 'otherwise only `skills/factory-mode/playbooks/greenfield-ui-review.md`' "$HARNESS/$f" \
+    || fail "$f does not fall back to the greenfield playbook"
+  grep -qF 'is present and non-empty' "$HARNESS/$f" && fail "$f still carries the prose baseline rule"
   grep -qF 'Open only `skills/factory-mode/playbooks/visual-parity.md`.' "$HARNESS/$f" && fail "$f still opens visual-parity unconditionally"
 done
 pass "reviewer-ui is sonnet; docs gate visual parity on proof/baseline/ and name the greenfield playbook"
+
+# --- reviewer steps get their review skill ----------------------------------
+pick() { python3 "$HARNESS/factory/bin/pick-skill" --text "$@" | sed -n 's/^selected: //p'; }
+[[ "$(pick --step reviewer-ui "restyle the settings page")" == "design-review" ]] || fail "reviewer-ui did not get design-review"
+[[ "$(pick --step reviewer-ux "restyle the settings page")" == "experience-review" ]] || fail "reviewer-ux did not get experience-review"
+pass "pick-skill: reviewer-ui gets design-review, reviewer-ux gets experience-review"
+
+# --- baseline detection ignores dotfiles ------------------------------------
+proof="$HARNESS/factory/check-proof.sh"
+base="$tmp/base"
+mkdir -p "$base"
+has_baseline() { set +e; bl_out=$(bash "$proof" --root "$base" --has-baseline 2>&1); bl_code=$?; set -e; }
+has_baseline
+[[ "$bl_code" -eq 1 && "$bl_out" == "baseline: no" ]] || fail "missing proof/baseline: $bl_code $bl_out"
+mkdir -p "$base/proof/baseline/.cache"
+: >"$base/proof/baseline/.gitkeep"
+printf 'x' >"$base/proof/baseline/.DS_Store"
+printf 'x' >"$base/proof/baseline/.cache/shot.png"
+has_baseline
+[[ "$bl_code" -eq 1 && "$bl_out" == "baseline: no" ]] || fail "dotfiles counted as a baseline: $bl_code $bl_out"
+mkdir -p "$base/proof/baseline/home"
+printf 'png' >"$base/proof/baseline/home/desktop.png"
+has_baseline
+[[ "$bl_code" -eq 0 && "$bl_out" == "baseline: yes" ]] || fail "real baseline file not seen: $bl_code $bl_out"
+# A worktree under a dot folder (.worktrees/<job>) still sees its baseline.
+mkdir -p "$tmp/.worktrees/job/proof/baseline"
+printf 'png' >"$tmp/.worktrees/job/proof/baseline/a.png"
+base="$tmp/.worktrees/job"
+has_baseline
+[[ "$bl_code" -eq 0 ]] || fail "baseline under a dot-folder worktree not seen: $bl_out"
+for f in skills/factory-mode/playbooks/visual-parity.md skills/factory-mode/playbooks/greenfield-ui-review.md; do
+  grep -q -- '--has-baseline' "$HARNESS/$f" || fail "$f does not point at check-proof.sh --has-baseline"
+  grep -q '\.gitkeep' "$HARNESS/$f" || fail "$f does not state the dotfile rule"
+done
+pass "check-proof.sh --has-baseline ignores .gitkeep, .DS_Store and dot folders; playbooks point at it"
+
+# --- reviewers save nothing under proof/ ------------------------------------
+grep -q 'Save them under `proof/`' "$HARNESS/skills/factory-mode/playbooks/greenfield-ui-review.md" \
+  && fail "greenfield playbook still tells the reviewer to save under proof/"
+grep -q 'never under `proof/`' "$HARNESS/skills/factory-mode/playbooks/greenfield-ui-review.md" \
+  || fail "greenfield playbook does not keep reviewer screenshots out of proof/"
+pass "greenfield playbook agrees with reviewer-ui.md: the reviewer writes only its review file"
 
 echo "ALL PASS"

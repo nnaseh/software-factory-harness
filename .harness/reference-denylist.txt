@@ -1,0 +1,8 @@
+# Terms tests/test_references.sh must not find in any tracked file or path.
+# One term per line. Matching ignores case and needs a word boundary on each side.
+# Lines starting with # and blank lines are skipped.
+#
+# Keep this tracked file free of real names: listing a name here would publish it.
+# Put real personal names and usernames in an untracked file outside the repo and
+# point HARNESS_REFERENCE_DENYLIST at it. The local OS username and git user.name
+# are denied automatically at run time.

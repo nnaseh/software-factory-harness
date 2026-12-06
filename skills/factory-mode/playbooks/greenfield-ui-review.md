@@ -1,9 +1,9 @@
 # Greenfield UI review
 
-Use this when `proof/baseline/` is missing or empty, so there is nothing to compare against. When it holds files, use [visual-parity.md](visual-parity.md) instead.
+Use this when `proof/baseline/` is missing or holds no real file, so there is nothing to compare against: `bash factory/check-proof.sh --root <worktree> --has-baseline` prints `baseline: no`. Dotfiles such as `.gitkeep` or `.DS_Store` do not count. When it prints `baseline: yes`, use [visual-parity.md](visual-parity.md) instead.
 
 1. Name the screen and read its spec or design brief. The brief is the reference.
-2. Capture fresh screenshots of the running screen at desktop and phone widths, including empty, loading, error and focus states. Save them under `proof/` and cite the paths. Do not paste them.
+2. Capture fresh screenshots of the running screen at desktop and phone widths, including empty, loading, error and focus states. You write only your review file, so save them outside the repo (a folder from `mktemp -d`), never under `proof/` or anywhere in the worktree, and cite those paths. Do not paste them.
 3. Go through each item against the brief and attach at least one screenshot path to it:
    - hierarchy: the main action and heading read first
    - spacing: one rhythm, no cramped or floating blocks

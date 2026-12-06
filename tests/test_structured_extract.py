@@ -1,6 +1,8 @@
 """Grounded extraction against a local stub. No real Ollama and no package install."""
 import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
 import socketserver
@@ -65,7 +67,22 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
-def run_cli(tmp, extra):
+class ProxyHandler(BaseHTTPRequestHandler):
+    hits = []
+
+    def _any(self):
+        ProxyHandler.hits.append(self.path)
+        self.send_response(502)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_GET = do_POST = do_CONNECT = _any
+
+    def log_message(self, fmt, *args):
+        return
+
+
+def run_cli(tmp, extra, env=None):
     text = tmp / "source.txt"
     spec_path = tmp / "spec.json"
     text.write_text(SOURCE, encoding="utf-8")
@@ -74,6 +91,7 @@ def run_cli(tmp, extra):
         [sys.executable, str(SCRIPT), "--text", str(text), "--spec", str(spec_path), *extra],
         capture_output=True,
         text=True,
+        env=env,
     )
 
 
@@ -100,6 +118,22 @@ try:
     check(seen.get("stream") is False, f"stream flag: {seen}")
     check(seen.get("format") == "json", f"format flag: {seen}")
     check(seen.get("model") == "fixture", f"model: {seen}")
+
+    # A proxy in the environment must not receive the localhost request.
+    proxy = LocalServer(("127.0.0.1", 0), ProxyHandler)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    try:
+        proxy_url = f"http://127.0.0.1:{proxy.server_address[1]}"
+        env = {k: v for k, v in os.environ.items() if k.lower() != "no_proxy"}
+        for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+            env[name] = proxy_url
+        Handler.seen = None
+        proc = run_cli(tmp, ["--model", "fixture", "--transport", f"http://127.0.0.1:{port}/api/chat"], env=env)
+        check(proc.returncode == 0, f"proxied call failed: {proc.stderr}")
+        check(Handler.seen is not None, "endpoint was not reached with a proxy set")
+        check(ProxyHandler.hits == [], f"proxy received the request: {ProxyHandler.hits}")
+    finally:
+        proxy.server_close()
 finally:
     server.server_close()
 
@@ -137,6 +171,8 @@ try:
 except SystemExit as exc:
     check(exc.code == 1, f"refuse code: {exc.code}")
 
+shutil.rmtree(tmp, ignore_errors=True)
+
 if errors:
     raise SystemExit("FAIL:\n" + "\n".join(errors))
-print("PASS: grounded extract, local stub, non-localhost refusal")
+print("PASS: grounded extract, local stub, proxy bypass, non-localhost refusal")

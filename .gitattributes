@@ -1,0 +1,29 @@
+# bash and python read these files; CRLF breaks them, and Git for Windows
+# defaults to core.autocrlf=true. Keep every text file LF in the worktree.
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+*.tsv text eol=lf
+*.tmpl text eol=lf
+*.html text eol=lf
+*.log text eol=lf
+# Extensionless scripts and hooks.
+/factory/bin/* text eol=lf
+/guards/* text eol=lf
+/.claude/hooks/* text eol=lf
+/.harness-verify text eol=lf
+.gitignore text eol=lf
+.geminiignore text eol=lf
+NOTICE text eol=lf
+# Binaries, if any are ever added.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary

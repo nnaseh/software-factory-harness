@@ -125,7 +125,7 @@ printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-patterns.sh"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-proof.sh"
 chmod +x "$plain/factory/checks.sh" "$plain/factory/check-patterns.sh" "$plain/factory/check-proof.sh"
 set +e
-plain_out=$(bash "$plain/factory/checks.sh" 2>&1)
+plain_out=$(cd "$plain" && bash "$plain/factory/checks.sh" 2>&1) # checks.sh checks the caller's tree
 plain_code=$?
 set -e
 [[ "$plain_code" -eq 1 ]] || fail "unconfigured checks.sh exited $plain_code: $plain_out"

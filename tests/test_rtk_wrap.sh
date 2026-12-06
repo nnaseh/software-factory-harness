@@ -63,4 +63,22 @@ set -e
 [[ "$native_code" -eq 5 && "$native" == "filtered:$bare/prog.EXE one" ]] || fail "windows .exe skipped rtk: $native_code $native"
 pass "on Windows scripts bypass rtk and native programs keep it"
 
+# A shell builtin has no path; a stray echo.exe in the current folder must not send it through rtk.
+mkdir -p "$tmp/cwd"
+: >"$tmp/cwd/echo.exe"
+set +e
+builtin_out=$(cd "$tmp/cwd" && win echo hi); builtin_code=$?
+set -e
+[[ "$builtin_code" -eq 0 && "$builtin_out" == "hi" ]] || fail "windows builtin probed the current folder: $builtin_code $builtin_out"
+pass "on Windows a builtin runs directly, whatever .exe sits in the current folder"
+
+# rtk runs with its telemetry opt-out, as swarm workers do.
+cat >"$bare/rtk" <<'EOF'
+#!/bin/sh
+printf 'rtk-telemetry:%s dnt:%s\n' "${RTK_TELEMETRY_DISABLED:-unset}" "${DO_NOT_TRACK:-unset}"
+EOF
+tele=$(env -u RTK_TELEMETRY_DISABLED -u DO_NOT_TRACK RTK_WRAP_UNAME=Linux PATH="$bare:/bin:/usr/bin" "$WRAP" "$bare/tool")
+[[ "$tele" == "rtk-telemetry:1 dnt:1" ]] || fail "rtk ran without the telemetry opt-out: $tele"
+pass "rtk runs with RTK_TELEMETRY_DISABLED=1 and DO_NOT_TRACK=1"
+
 echo "ALL PASS"
