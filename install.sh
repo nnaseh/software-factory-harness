@@ -331,15 +331,16 @@ fi
 
 ignore="$TARGET/.gitignore"
 touch "$ignore"
+# The $'\r' forms match a CRLF file (a core.autocrlf=true checkout), so a re-install adds nothing twice.
 for line in '/factory/jobs/' '/.worktrees/' '__pycache__/'; do
-  if ! grep -Fxq "$line" "$ignore"; then
+  if ! grep -Fxq -e "$line" -e "$line"$'\r' "$ignore"; then
     printf '%s\n' "$line" >> "$ignore"
   fi
 done
 
 # Keep the installed scripts LF on Windows checkouts (core.autocrlf=true breaks bash). Append once; keep the user's lines.
 attrs="$TARGET/.gitattributes"
-if ! grep -Fxq '# factory-harness: begin' "$attrs" 2>/dev/null; then
+if ! grep -Fxq -e '# factory-harness: begin' -e $'# factory-harness: begin\r' "$attrs" 2>/dev/null; then
   if [[ -s "$attrs" && -n "$(tail -c 1 "$attrs")" ]]; then echo >>"$attrs"; fi
   printf '%s\n' '# factory-harness: begin' '# The harness scripts need LF line endings.' \
     '/.claude/** text=auto eol=lf' '/.agents/** text=auto eol=lf' '/.grok/** text=auto eol=lf' \

@@ -17,6 +17,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 mkrepo() { # mkrepo DIR: a git repo on main with one commit
   mkdir -p "$1"
   git -C "$1" init -q -b main
+  git -C "$1" config core.autocrlf false
   git -C "$1" config user.email fixture@example.com
   git -C "$1" config user.name fixture
   git -C "$1" commit -q --allow-empty -m init
@@ -71,6 +72,26 @@ bash "$INSTALL" --skip-token-setup "$r1b" </dev/null >/dev/null
 [[ "$(git -C "$r1b" check-attr eol -- .claude/hooks/redact.sh)" == ".claude/hooks/redact.sh: eol: lf" ]] || fail "hook not eol=lf after appending to a file with no final newline"
 pass "target .gitattributes gets one LF block and keeps the user's lines"
 
+# 2b. core.autocrlf=true (the Git for Windows default): after a commit and a fresh checkout the
+#     installed scripts have no CR and the tree is clean; a re-install then adds only its backup.
+r1c="$tmp/r1c"
+mkrepo "$r1c"
+git -C "$r1c" config core.autocrlf true
+out1c=$(bash "$INSTALL" --skip-token-setup "$r1c" </dev/null 2>&1) || fail "install under core.autocrlf=true failed: $out1c"
+installed=".claude .agents .grok .harness .harness-verify factory guards manager prompts skills tools"
+for rel in $installed .gitignore .gitattributes; do rm -rf "${r1c:?}/$rel"; done
+git -C "$r1c" checkout -q -- .
+for rel in $installed; do
+  if grep -rlI $'\r' "$r1c/$rel"; then fail "installed files above checked out with CR under core.autocrlf=true"; fi
+done
+clean "$r1c" || fail "autocrlf=true checkout left a dirty tree: $(git -C "$r1c" status --porcelain)"
+out1c=$(bash "$INSTALL" --skip-token-setup "$r1c" </dev/null 2>&1) || fail "re-install under core.autocrlf=true failed: $out1c"
+changed=$(git -C "$r1c" diff --name-only HEAD~1 HEAD -- . ':(exclude)factory-harness-backup')
+[[ -z "$changed" ]] || fail "re-install under core.autocrlf=true changed more than its backup: $changed"
+[[ "$(grep -c '^# factory-harness: begin' "$r1c/.gitattributes")" -eq 1 ]] || fail "re-install under core.autocrlf=true added the attribute block twice"
+clean "$r1c" || fail "re-install under core.autocrlf=true left a dirty tree: $(git -C "$r1c" status --porcelain)"
+pass "core.autocrlf=true: installed scripts stay LF after a fresh checkout; a re-install changes only its backup"
+
 # 3. An existing pre-push hook is backed up; core.hooksPath is honoured.
 r2="$tmp/r2"
 mkrepo "$r2"
@@ -82,11 +103,14 @@ r3="$tmp/r3"
 mkrepo "$r3"
 mkdir -p "$tmp/r3hooks"
 printf '#!/bin/sh\necho shared-hook\n' >"$tmp/r3hooks/pre-push"
-git -C "$r3" config core.hooksPath "$tmp/r3hooks"
+# Spelled with /./ : the warning names the folder as git reports it (Git for Windows reports a C:/ spelling).
+git -C "$r3" config core.hooksPath "$tmp/./r3hooks"
+hp3=$(git -C "$r3" rev-parse --git-path hooks)
+[[ "$hp3" -ef "$tmp/r3hooks" ]] || fail "git reports a hooks folder other than the configured one: $hp3"
 out3=$(PATH="$fake:$PATH" bash "$INSTALL" --skip-token-setup "$r3" </dev/null 2>&1) || fail "install with a shared hooks folder failed: $out3"
 [[ "$(cat "$tmp/r3hooks/pre-push")" == *shared-hook* && "$(ls -A "$tmp/r3hooks")" == pre-push ]] || fail "shared hooks folder outside the repo was changed"
-grep -q "did not install the pre-push hook: core.hooksPath is $tmp/r3hooks" <<<"$out3" || fail "no warning naming the shared folder: $out3"
-grep -q "copy $r3/guards/pre-push to $tmp/r3hooks/pre-push" <<<"$out3" || fail "warning lacks the manual step: $out3"
+grep -qF "did not install the pre-push hook: core.hooksPath is $hp3," <<<"$out3" || fail "no warning naming the shared folder: $out3"
+grep -qF "copy $r3/guards/pre-push to $hp3/pre-push" <<<"$out3" || fail "warning lacks the manual step: $out3"
 [[ ! -e "$r3/.git/hooks/pre-push" ]] || fail "hook went to .git/hooks, which git does not run with core.hooksPath"
 [[ "$(git -C "$r3" branch --show-current)" == factory/baseline ]] && clean "$r3" || fail "install did not complete after the hook warning"
 mkdir -p "$tmp/r3hooks-new"

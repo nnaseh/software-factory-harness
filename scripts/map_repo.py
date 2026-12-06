@@ -9,6 +9,7 @@ import argparse
 import ast
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -175,10 +176,44 @@ def fnmatch_path(text, pat):
     return re.match(regex, text) is not None
 
 
+def git_links(root):
+    """Paths git records as symlinks (mode 120000), whatever is on disk."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-s", "-z"],
+            capture_output=True,
+        ).stdout
+    except OSError:
+        return set()
+    links = set()
+    for row in out.decode("utf-8", "replace").split("\0"):
+        meta, _, rel = row.partition("\t")
+        if meta.startswith("120000 "):
+            links.add(rel)
+    return links
+
+
+def source_path(root, rel, links):
+    """The file to read for rel, or None; a git symlink reads its target."""
+    # With core.symlinks=false the link is a text file holding the target.
+    path = root / rel
+    try:
+        if rel in links and not path.is_symlink():
+            target = path.read_text(encoding="utf-8").strip()
+            # A link materialized into a full copy is read as itself, not as a target name.
+            if len(target) <= 4096 and "\n" not in target:
+                path = path.parent / target
+        return path if path.is_file() else None
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+
+
 def iter_files(root, patterns):
+    """Sorted (rel, path) pairs; rel always uses / so order and output match on every OS."""
     found = []
+    links = git_links(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        rel_dir = os.path.relpath(dirpath, root)
+        rel_dir = os.path.relpath(dirpath, root).replace(os.sep, "/")
         if rel_dir == ".":
             rel_dir = ""
         kept = []
@@ -196,8 +231,9 @@ def iter_files(root, patterns):
             if ignored(rel, patterns):
                 continue
             ext = os.path.splitext(name)[1].lower()
-            if ext in LANGS:
-                found.append(rel)
+            path = source_path(root, rel, links) if ext in LANGS else None
+            if path is not None:
+                found.append((rel, path))
     found.sort()
     return found
 
@@ -382,11 +418,11 @@ def first_heading(text):
 
 def nested_agents(root, patterns):
     rows = []
-    for rel in iter_files(root, patterns):
+    for rel, path in iter_files(root, patterns):
         if Path(rel).name != "AGENTS.md" or rel == "AGENTS.md":
             continue
         try:
-            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+            text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         rows.append(f"- {rel} — {first_heading(text)}")
@@ -405,10 +441,8 @@ def render_file(rel, symbols):
     return lines
 
 
-def parse_file(root, rel):
-    path = root / rel
-    ext = path.suffix.lower()
-    lang = LANGS.get(ext)
+def parse_file(rel, path):
+    lang = LANGS.get(os.path.splitext(rel)[1].lower())
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -423,8 +457,8 @@ def render(root, patterns):
     chunks.append("## Nested instruction files")
     chunks.extend(nested_agents(root, patterns) or ["- (none)"])
     chunks.append("")
-    for rel in iter_files(root, patterns):
-        symbols = parse_file(root, rel)
+    for rel, path in iter_files(root, patterns):
+        symbols = parse_file(rel, path)
         chunks.extend(render_file(rel, symbols))
         chunks.append("")
     text = "\n".join(chunks).rstrip() + "\n"
@@ -452,7 +486,9 @@ def main(argv):
             return 1
         return 0
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(text, encoding="utf-8")
+    # newline="\n": LF bytes on Windows too (write_text has no newline arg on 3.9).
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
     return 0
 
 

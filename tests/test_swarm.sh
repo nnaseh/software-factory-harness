@@ -197,6 +197,7 @@ PY
   printf '%s\n' "$body" >"$root/factory/checks.sh"
   chmod +x "$root/factory/checks.sh" "$root/factory/bin/gate"
   git -C "$root" init -b main >/dev/null
+  git -C "$root" config core.autocrlf false
   git -C "$root" config user.email fixture@example.com
   git -C "$root" config user.name fixture
   git -C "$root" add factory
@@ -325,6 +326,7 @@ repeated	2026-11-22T00:00:02Z	review	second
 EOF
 sum_before=$(cksum "$replay_repo/findings.log")
 git -C "$replay_repo" init -b main >/dev/null
+git -C "$replay_repo" config core.autocrlf false
 git -C "$replay_repo" config user.email fixture@example.com
 git -C "$replay_repo" config user.name fixture
 echo fixture >"$replay_repo/README"

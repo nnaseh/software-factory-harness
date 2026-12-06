@@ -32,7 +32,7 @@ done
 cat >"$shims/fake_pytest.py" <<'PY'
 import os, sys, traceback
 from pathlib import Path
-with open(os.environ["SHIM_LOG"], "a") as log:
+with open(os.environ["SHIM_LOG"], "a", newline="") as log:  # LF on Windows too
     log.write("python3 -m pytest " + " ".join(sys.argv[1:]) + "\n")
 files = sorted(p for p in Path(".").rglob("*.py") if p.name.startswith("test_") or p.name.endswith("_test.py"))
 collected = failed = 0
@@ -95,9 +95,9 @@ run_checks() {
 }
 log() { cat "$tmp/log"; }
 # Test files built at runtime. PASSING/FAILING are pytest-style; SCRIPT has its own runner.
-PASSING=$'import os\ndef test_ok():\n    open(os.environ["SHIM_LOG"], "a").write("test_ok called\\n")\n'
+PASSING=$'import os\ndef test_ok():\n    open(os.environ["SHIM_LOG"], "a", newline="").write("test_ok called\\n")\n'
 FAILING=$'def test_bad():\n    assert False\n'
-SCRIPT=$'import os, sys\ndef test_s():\n    return True\nif __name__ == "__main__":\n    open(os.environ["SHIM_LOG"], "a").write("script\\n")\n    sys.exit(0 if test_s() else 1)\n'
+SCRIPT=$'import os, sys\ndef test_s():\n    return True\nif __name__ == "__main__":\n    open(os.environ["SHIM_LOG"], "a", newline="").write("script\\n")\n    sys.exit(0 if test_s() else 1)\n'
 
 fixture
 touch "$fx/Cargo.toml"
@@ -213,6 +213,22 @@ signal tox.ini '[pytest]'
 signal conftest.py ''
 signal tests/conftest.py ''
 pass "pytest.ini, [tool.pytest] pyproject.toml, [tool:pytest] setup.cfg, [pytest] tox.ini and conftest.py each route tests to pytest"
+
+# Native Windows Python writes "\n" as "\r\n" in text mode; this sitecustomize makes any Python do so.
+# The stand-ins must still log plain LF lines.
+winnl="$tmp/winnl"
+mkdir -p "$winnl"
+cat >"$winnl/sitecustomize.py" <<'PY'
+import builtins
+_open = builtins.open
+def _crlf_open(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None, *args, **kwargs):
+    if newline is None and "b" not in mode and any(c in mode for c in "wax+"):
+        newline = "\r\n"
+    return _open(file, mode, buffering, encoding, errors, newline, *args, **kwargs)
+builtins.open = _crlf_open
+PY
+PYTHONPATH="$winnl" signal pytest.ini ''
+pass "the pytest stand-ins log LF lines under Windows text-mode newlines"
 
 fixture
 touch "$fx/pytest.ini"

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path, PureWindowsPath
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,10 +20,12 @@ import portable  # noqa: E402
 QUESTIONS = 5
 
 
-def load_token_setup():
-    path = str(ROOT / "factory" / "bin" / "token-setup")
-    loader = importlib.machinery.SourceFileLoader("token_setup", path)
-    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("token_setup", loader))
+def load_bin(name):
+    """factory/bin/<name> as a fresh module."""
+    path = str(ROOT / "factory" / "bin" / name)
+    mod = "factory_" + name.replace("-", "_")
+    loader = importlib.machinery.SourceFileLoader(mod, path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(mod, loader))
     loader.exec_module(module)
     return module
 
@@ -50,7 +53,7 @@ def run_ask(ts, feed, batch=False):
 
 def token_setup_batch():
     os.environ.pop("HARNESS_NONINTERACTIVE", None)
-    ts = load_token_setup()
+    ts = load_bin("token-setup")
     full = "a\nb\nc\nd\ne\n"
     answers, _, _ = run_ask(ts, full)
     assert isinstance(answers, dict) and len(answers) == QUESTIONS, answers
@@ -247,7 +250,7 @@ def job_folder():
 
 def token_setup_posix_paths():
     assert PureWindowsPath("C:\\p\\docs\\AGENTS.md").relative_to("C:\\p").as_posix() == "docs/AGENTS.md"
-    ts = load_token_setup()
+    ts = load_bin("token-setup")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         (root / "docs" / "a").mkdir(parents=True)
@@ -269,10 +272,7 @@ def job_cost_lookup():
         old = {k: os.environ.get(k) for k in ("HARNESS_FACTORY_ROOT", "CLAUDE_CONFIG_DIR")}
         os.environ.update(HARNESS_FACTORY_ROOT=str(repo), CLAUDE_CONFIG_DIR=str(cfg))
         try:
-            path = str(ROOT / "factory" / "bin" / "job")
-            loader = importlib.machinery.SourceFileLoader("factory_job", path)
-            job = importlib.util.module_from_spec(importlib.util.spec_from_loader("factory_job", loader))
-            loader.exec_module(job)
+            job = load_bin("job")
             slug = re.sub(r"[^A-Za-z0-9]", "-", portable.path_spellings(str(repo))[-1])
             d = cfg / "projects" / slug / "s1" / "subagents"
             d.mkdir(parents=True)
@@ -285,8 +285,11 @@ def job_cost_lookup():
             total, unpriced = job.cost_usd({"id": "001-ui"})
             assert (total, unpriced) == (2.0, []), (total, unpriced)
 
-            # Windows: job folder known as C:\...\Temp\..., transcript logged by Git Bash as /tmp/....
+            # Windows: repo and job folder known as C:\...\Temp\..., transcript logged by Git Bash as /tmp/....
+            # The repo is the fake Temp one too, so the stub cygpath below also maps it, whatever the real Temp is.
             temp = "C:\\Users\\someuser\\AppData\\Local\\Temp"
+            d = cfg / "projects" / "-tmp-harness-r3-jobc-repo" / "s1" / "subagents"
+            d.mkdir(parents=True)
             for name, job_id in (("agent-1", "001-ui"), ("agent-2", "001-ui-2")):
                 lines = [{"message": {"content": f"Job folder: /tmp/harness-r3-jobc/repo/factory/jobs/{job_id}/ go"}},
                          {"type": "assistant", "message": {"id": name, "model": "claude-sonnet-5-5", "usage": usage}}]
@@ -297,14 +300,17 @@ def job_cost_lookup():
                 out = temp + arg[4:].replace("/", "\\") if flag == "-w" else "/tmp" + arg[len(temp):].replace("\\", "/")
                 return subprocess.CompletedProcess(argv, 0, out + "\n", "")
 
-            real = (portable.subprocess.run, job.job_dir, job.path_regex)
+            real = (portable.subprocess.run, job.job_dir, job.path_regex, job.path_spellings, job.REPO)
             portable.subprocess.run = cygpath
-            job.job_dir = lambda i: temp + "\\harness-r3-jobc\\repo\\factory\\jobs\\" + i
+            job.REPO = temp + "\\harness-r3-jobc\\repo"
+            job.job_dir = lambda i: job.REPO + "\\factory\\jobs\\" + i
             job.path_regex = lambda p: portable.path_regex(p, windows=True)
+            job.path_spellings = lambda p: portable.path_spellings(p, windows=True)
             try:
-                assert job.cost_usd({"id": "001-ui"}) == (2.0, [])
+                got = job.cost_usd({"id": "001-ui"})
+                assert got == (2.0, []), got
             finally:
-                portable.subprocess.run, job.job_dir, job.path_regex = real
+                portable.subprocess.run, job.job_dir, job.path_regex, job.path_spellings, job.REPO = real
         finally:
             for k, v in old.items():
                 if v is None:
@@ -422,6 +428,65 @@ def win_short_temp():
     print("PASS: 8.3 short Temp name still matches the /tmp spelling")
 
 
+def gate_native_paths():
+    """gate uses job.json's worktree and the hook's transcript path natively, though Git Bash wrote /c/..."""
+    gate = load_bin("gate")
+    cwds, opened = [], []
+
+    def run(argv, **kwargs):
+        cwds.append(kwargs.get("cwd"))
+        return subprocess.CompletedProcess(argv, 1, "", "stop")
+
+    def fake_open(path, *args, **kwargs):
+        opened.append(str(path))
+        return io.StringIO(json.dumps({"message": {"content": "Job: 001-wt. go"}}) + "\n")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "jobs" / "001-wt").mkdir(parents=True)
+        (Path(tmp) / "jobs" / "001-wt" / "job.json").write_text(json.dumps({"worktree": "/c/Users/foo/wt", "round": 1}))
+        real = (subprocess.run, sys.stdin)
+        gate.FACTORY = Path(tmp)
+        gate.native_path = lambda p: portable.native_path(p, windows=True, cygpath=False)
+        gate.open = fake_open
+        subprocess.run = run
+        sys.stdin = io.StringIO(json.dumps({"agent_transcript_path": "/c/Users/foo/t.jsonl"}))
+        try:
+            for call in (lambda: gate.gate("001-wt", merge=False), gate.hook):
+                try:
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        call()
+                except SystemExit:
+                    pass
+        finally:
+            subprocess.run, sys.stdin = real
+    assert cwds == ["C:\\Users\\foo\\wt"] * 2, cwds
+    assert opened == ["C:\\Users\\foo\\t.jsonl"], opened
+    print("PASS: gate turns a Git Bash worktree and transcript path into native ones")
+
+
+def job_flow_repo():
+    """job flow init --repo /c/... records repo and worktree natively, not as \\c\\... on the current drive."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        (root / "factory").mkdir()
+        (root / "factory" / "config.json").write_text((ROOT / "factory" / "config.json").read_text())
+        with mock.patch.dict(os.environ, {"HARNESS_FACTORY_ROOT": str(root)}):
+            job = load_bin("job")
+        job.native_path = lambda p: portable.native_path(p, windows=True, cygpath=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            job.cmd_flow_init([], {"issue": "1", "title": "x", "repo": "/c/Users/foo/r"})
+        data = json.loads(next((root / "factory" / "jobs").glob("*/job.json")).read_text())
+        # A job.json written elsewhere with a Git Bash spelling is converted when job reads it.
+        path = root / "factory" / "jobs" / "009-x" / "job.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps({"id": "009-x", "worktree": "/c/Users/foo/wt", "repo": "/c/Users/foo/r"}))
+        got = job.load("009-x")
+    want = "C:\\Users\\foo\\r"
+    assert data["repo"].endswith(want) and want in data["worktree"], data
+    assert (got["worktree"], got["repo"]) == ("C:\\Users\\foo\\wt", want), got
+    print("PASS: job flow init stores a Git Bash --repo in native spelling")
+
+
 token_setup_batch()
 materializer()
 win_paths()
@@ -430,4 +495,6 @@ token_setup_posix_paths()
 job_cost_lookup()
 win_tmp_alias()
 win_short_temp()
+gate_native_paths()
+job_flow_repo()
 print("ALL PASS")

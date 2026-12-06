@@ -217,6 +217,7 @@ trap 'rm -rf "$tmp"' EXIT
 fixture() {
   local d="$tmp/$1"
   git init -q "$d"
+  git -C "$d" config core.autocrlf false
   git -C "$d" config user.name "Fixture Person"
   mkdir -p "$(dirname "$d/$2")"
   printf '%s\n' "$3" > "$d/$2"

@@ -13,6 +13,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 repo="$tmp/repo"
 mkdir -p "$repo"
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 git -C "$repo" commit --allow-empty -m init >/dev/null
@@ -57,6 +58,7 @@ pass "stop-verify runs the committed .harness-verify, not the working copy"
 # No .harness-verify in HEAD: an untracked one is ignored and factory/checks.sh is the fallback.
 bare="$tmp/bare"
 git -C "$tmp" init -q -b main bare
+git -C "$bare" config core.autocrlf false
 git -C "$bare" config user.email fixture@example.com
 git -C "$bare" config user.name fixture
 mkdir -p "$bare/factory"

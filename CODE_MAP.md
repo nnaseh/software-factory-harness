@@ -126,7 +126,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
 - def ignored(rel, patterns)
 - def fnmatch_path(text, pat)
+- def git_links(root)
+  doc: Paths git records as symlinks (mode 120000), whatever is on disk.
+- def source_path(root, rel, links)
+  doc: The file to read for rel, or None; a git symlink reads its target.
 - def iter_files(root, patterns)
+  doc: Sorted (rel, path) pairs; rel always uses / so order and output match on every OS.
 - def emit(symbols, kind, sig, doc)
 - class Pending
 - def __init__(self)
@@ -142,7 +147,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def first_heading(text)
 - def nested_agents(root, patterns)
 - def render_file(rel, symbols)
-- def parse_file(root, rel)
+- def parse_file(rel, path)
 - def render(root, patterns)
 - def main(argv)
 
@@ -297,7 +302,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
 - def ignored(rel, patterns)
 - def fnmatch_path(text, pat)
+- def git_links(root)
+  doc: Paths git records as symlinks (mode 120000), whatever is on disk.
+- def source_path(root, rel, links)
+  doc: The file to read for rel, or None; a git symlink reads its target.
 - def iter_files(root, patterns)
+  doc: Sorted (rel, path) pairs; rel always uses / so order and output match on every OS.
 - def emit(symbols, kind, sig, doc)
 - class Pending
 - def __init__(self)
@@ -313,7 +323,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def first_heading(text)
 - def nested_agents(root, patterns)
 - def render_file(rel, symbols)
-- def parse_file(root, rel)
+- def parse_file(rel, path)
 - def render(root, patterns)
 - def main(argv)
 
@@ -412,6 +422,19 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def test_determinism_and_check(self)
 - def test_builtin_ignore_without_file(self)
 - def test_nested_agents_section(self)
+- def load_map()
+- def git(*args)
+- class CrossOsTests
+  doc: The map must be byte-identical on macOS, Linux and Windows.
+- def setUp(self)
+- def tearDown(self)
+- def tree(self, name, newline='\n')
+- def map_bytes(self, root)
+- def test_section_order_with_windows_separators(self)
+- def test_crlf_sources_match_lf(self)
+- def test_output_is_lf_and_check_accepts_crlf_checkout(self)
+- def test_symlink_text_pointer_matches_real_link(self)
+- def test_materialized_link_is_read_as_itself(self)
 
 ## tests/test_metrics.sh
 - fail()
@@ -440,7 +463,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## tests/test_portable_win.py
 - doc: Windows portability checks that run on every OS: token-setup batch mode, git text links, path spellings.
-- def load_token_setup()
+- def load_bin(name)
+  doc: factory/bin/<name> as a fresh module.
 - class FakeTTY
   doc: stdin that claims to be a terminal, as Git Bash reports for </dev/null.
 - def isatty(self)
@@ -463,6 +487,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches.
 - def win_short_temp()
   doc: TEMP given as an 8.3 short name (SOMEUS~1) still yields the /tmp alias for the long path, and back.
+- def gate_native_paths()
+  doc: gate uses job.json's worktree and the hook's transcript path natively, though Git Bash wrote /c/...
+- def job_flow_repo()
+  doc: job flow init --repo /c/... records repo and worktree natively, not as \c\... on the current drive.
 
 ## tests/test_promote.sh
 - fail()

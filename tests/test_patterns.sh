@@ -14,6 +14,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 git_id() {
   git -C "$1" config user.email fixture@example.com
   git -C "$1" config user.name fixture
+  git -C "$1" config core.autocrlf false
 }
 
 write_bad() {
@@ -70,6 +71,7 @@ bad_code=$?
 set -e
 [[ "$bad_code" -eq 1 ]] || fail "bad diff exited $bad_code: $bad_out"
 grep -q 'Do not use a sleep or a timer' <<<"$bad_out" || fail "missing sleep guidance: $bad_out"
+# harness-allow: asserts the guidance message text, which holds the banned words
 grep -q 'Do not leave a TODO hack' <<<"$bad_out" || fail "missing TODO guidance: $bad_out"
 grep -q 'Do not disable a test' <<<"$bad_out" || fail "missing skip guidance: $bad_out"
 sum_after=$(cksum "$bad/bad.py")

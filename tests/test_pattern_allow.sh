@@ -21,6 +21,7 @@ make_repo() {
   local r="$tmp/$1"
   mkdir -p "$r/$(dirname "$2")"
   git -C "$r" init -b main >/dev/null
+  git -C "$r" config core.autocrlf false
   git -C "$r" config user.email fixture@example.com
   git -C "$r" config user.name fixture
   printf 'x\n' >"$r/base.txt"

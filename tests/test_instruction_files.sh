@@ -23,6 +23,7 @@ pass "instruction checker and scripts parse"
 surfaces="$tmp/surfaces"
 mkdir -p "$surfaces"
 git -C "$surfaces" init -b main >/dev/null
+git -C "$surfaces" config core.autocrlf false
 git -C "$surfaces" config user.email fixture@example.com
 git -C "$surfaces" config user.name fixture
 echo base >"$surfaces/README"
@@ -159,6 +160,7 @@ root = Path(sys.argv[1])
 }) + "\n")
 PY
 git -C "$gate_root" init -b main >/dev/null
+git -C "$gate_root" config core.autocrlf false
 git -C "$gate_root" config user.email fixture@example.com
 git -C "$gate_root" config user.name fixture
 echo base >"$gate_root/README"
@@ -215,6 +217,7 @@ chmod +x "$bins/grok" "$bins/claude"
 repo="$tmp/repo"
 mkdir -p "$repo"
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo base >"$repo/README"

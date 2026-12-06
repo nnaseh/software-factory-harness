@@ -54,6 +54,7 @@ trap 'rm -rf "$tmp"' EXIT
 repo="$tmp/repo"
 mkdir -p "$repo"
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo base >"$repo/README"

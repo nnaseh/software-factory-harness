@@ -129,7 +129,12 @@ def load(job_id):
     if job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "a")
         lock_exclusive(_locks[job_id])
-    return json.loads(path.read_text())
+    job = json.loads(path.read_text())
+    # A hand-edited job.json may hold a Git Bash spelling (/tmp/x, /c/x) native Python cannot open.
+    for key in ("worktree", "repo"):
+        if job.get(key):
+            job[key] = native_path(job[key])
+    return job
 
 
 def save(job):
@@ -296,7 +301,7 @@ def cost_usd(job):
     # One seen-set across files and slug folders: a copied transcript must not count twice.
     usage_by_message = {}
     for path in dict.fromkeys(paths):
-        with path.open() as f:
+        with path.open(encoding="utf-8", errors="replace") as f:
             first = f.readline()
             if not first or not needle.search(prompt_text(first)):
                 continue
@@ -647,7 +652,7 @@ def cmd_flow_init(pos, opts):
         die("flow init needs --issue N")
     if not title or not title.strip():
         die("flow init needs --title TEXT")
-    repo = Path(opts.get("repo") or REPO).resolve()
+    repo = Path(native_path(opts.get("repo") or REPO)).resolve()
     JOBS.mkdir(parents=True, exist_ok=True)
     numbers = [int(p.name.split("-")[0]) for p in JOBS.iterdir() if p.name[:3].isdigit()]
     job_id = f"{max(numbers, default=0) + 1:03d}-{slugify(title)}"

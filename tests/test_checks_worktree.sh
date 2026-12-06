@@ -18,10 +18,11 @@ make_main() {
   local r="$tmp/$1"
   mkdir -p "$r/factory/bin" "$r/.harness" "$r/tests"
   cp "$HARNESS/factory/checks.sh" "$HARNESS/factory/check-patterns.sh" "$HARNESS/factory/check-proof.sh" "$HARNESS/factory/config.json" "$r/factory/"
-  cp "$HARNESS/factory/bin/gate" "$r/factory/bin/gate"
+  cp "$HARNESS/factory/bin/gate" "$HARNESS/factory/bin/portable.py" "$r/factory/bin/"
   cp "$HARNESS/.harness/banned-patterns.tsv" "$r/.harness/"
   printf '#!/bin/bash\necho "ok.sh from %s"\nexit %s\n' "$1" "$2" >"$r/tests/ok.sh"
   git -C "$r" init -q -b main
+  git -C "$r" config core.autocrlf false
   git -C "$r" config user.email fixture@example.com
   git -C "$r" config user.name fixture
   git -C "$r" add factory .harness tests

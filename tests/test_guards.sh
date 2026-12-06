@@ -102,6 +102,7 @@ job = {"worktree": str(root), "round": 1}
 (root / "factory/jobs/001-placeholder/job.json").write_text(json.dumps(job))
 PY
 git -C "$gate" init -b main >/dev/null
+git -C "$gate" config core.autocrlf false
 git -C "$gate" config user.email fixture@example.com
 git -C "$gate" config user.name fixture
 git -C "$gate" add factory
@@ -136,6 +137,7 @@ pass "5b unconfigured checks.sh exits 1 with the placeholder"
 dirty="$tmp/dirty"
 mkdir -p "$dirty"
 git -C "$dirty" init -b main >/dev/null
+git -C "$dirty" config core.autocrlf false
 git -C "$dirty" config user.email fixture@example.com
 git -C "$dirty" config user.name fixture
 git -C "$dirty" commit --allow-empty -m "init" >/dev/null
@@ -153,6 +155,7 @@ clean="$tmp/clean"
 bare="$tmp/bare.git"
 mkdir -p "$clean"
 git -C "$clean" init -b main >/dev/null
+git -C "$clean" config core.autocrlf false
 git -C "$clean" config user.email fixture@example.com
 git -C "$clean" config user.name fixture
 git -C "$clean" commit --allow-empty -m "init" >/dev/null
