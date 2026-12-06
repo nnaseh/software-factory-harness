@@ -14,6 +14,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 git_id() {
   git -C "$1" config user.email fixture@example.com
   git -C "$1" config user.name fixture
+  git -C "$1" config core.autocrlf false
 }
 
 write_bad() {
@@ -70,6 +71,7 @@ bad_code=$?
 set -e
 [[ "$bad_code" -eq 1 ]] || fail "bad diff exited $bad_code: $bad_out"
 grep -q 'Do not use a sleep or a timer' <<<"$bad_out" || fail "missing sleep guidance: $bad_out"
+# harness-allow: asserts the guidance message text, which holds the banned words
 grep -q 'Do not leave a TODO hack' <<<"$bad_out" || fail "missing TODO guidance: $bad_out"
 grep -q 'Do not disable a test' <<<"$bad_out" || fail "missing skip guidance: $bad_out"
 sum_after=$(cksum "$bad/bad.py")
@@ -93,5 +95,76 @@ set -e
 [[ "$gate_code" -ne 0 ]] || fail "checks.sh passed a banned diff"
 grep -q 'banned-pattern:' <<<"$gate_out" || fail "checks.sh hid the pattern failure: $gate_out"
 pass "checks.sh runs the pattern gate"
+
+# Windows Python ends lines with \r\n. A python3 that does the same must not hide the base branch.
+crlf="$tmp/crlf"
+mkdir -p "$crlf"
+cat >"$crlf/python3" <<SH
+#!/bin/bash
+set -o pipefail
+"$(command -v python3)" "\$@" | awk '{ printf "%s\r\n", \$0 }'
+SH
+chmod +x "$crlf/python3"
+mkdir -p "$bad/factory"
+printf '{"base_branch": "main"}\n' >"$bad/factory/config.json"
+set +e
+crlf_out=$(cd "$bad" && env -u HARNESS_BASE_BRANCH PATH="$crlf:$PATH" bash "$CHECK" 2>&1)
+crlf_code=$?
+set -e
+rm -rf "$bad/factory"
+[[ "$crlf_code" -eq 1 ]] || fail "CRLF python3 output hid the base and passed: $crlf_code $crlf_out"
+grep -q 'Do not use a sleep or a timer' <<<"$crlf_out" || fail "CRLF run missed the pattern: $crlf_out"
+pass "base_branch read through a CRLF python3 still finds the banned pattern"
+
+# A missing base fails loudly; HARNESS_BASE_BRANCH names another one; a lone root commit is scanned whole.
+trunk="$tmp/trunk"
+mkdir -p "$trunk"
+git -C "$trunk" init -q -b trunk
+git_id "$trunk"
+printf 'x\n' >"$trunk/a.txt"
+git -C "$trunk" add a.txt
+git -C "$trunk" commit -q -m base
+git -C "$trunk" checkout -q -b job
+write_bad "$trunk/bad.py"
+git -C "$trunk" add bad.py
+git -C "$trunk" commit -q -m "add a match"
+set +e
+nobase_out=$(cd "$trunk" && env -u HARNESS_BASE_BRANCH bash "$CHECK" 2>&1)
+nobase_code=$?
+set -e
+[[ "$nobase_code" -eq 1 ]] || fail "missing base was a pass: $nobase_code $nobase_out"
+grep -q "base branch 'main' not found" <<<"$nobase_out" || fail "missing base message: $nobase_out"
+grep -q 'HARNESS_BASE_BRANCH' <<<"$nobase_out" || fail "missing base message does not name the override: $nobase_out"
+set +e
+named_out=$(cd "$trunk" && HARNESS_BASE_BRANCH=trunk bash "$CHECK" 2>&1)
+named_code=$?
+set -e
+[[ "$named_code" -eq 1 ]] && grep -q 'Do not use a sleep or a timer' <<<"$named_out" || fail "HARNESS_BASE_BRANCH=trunk: $named_code $named_out"
+pass "no main and no origin/main fails clearly; HARNESS_BASE_BRANCH picks the base"
+
+root1="$tmp/root1"
+mkdir -p "$root1"
+git -C "$root1" init -q -b trunk
+git_id "$root1"
+write_bad "$root1/bad.py"
+git -C "$root1" add bad.py
+git -C "$root1" commit -q -m "only commit"
+set +e
+root1_out=$(cd "$root1" && env -u HARNESS_BASE_BRANCH bash "$CHECK" 2>&1)
+root1_code=$?
+set -e
+[[ "$root1_code" -eq 1 ]] && grep -q 'banned-pattern: bad.py' <<<"$root1_out" || fail "single root commit, no base: $root1_code $root1_out"
+pass "with no base and one root commit, every tracked file is scanned"
+
+# A shallow clone hides HEAD^: that is a missing base, not a one-commit repo.
+git clone -q --depth 1 "file://$trunk" "$tmp/shallow" 2>/dev/null
+set +e
+shallow_out=$(cd "$tmp/shallow" && env -u HARNESS_BASE_BRANCH bash "$CHECK" 2>&1)
+shallow_code=$?
+set -e
+[[ "$shallow_code" -eq 1 ]] || fail "shallow clone with no base exited $shallow_code: $shallow_out"
+grep -q 'shallow clone' <<<"$shallow_out" && grep -q 'fetch' <<<"$shallow_out" || fail "shallow clone message: $shallow_out"
+grep -q 'banned-pattern:' <<<"$shallow_out" && fail "shallow clone was scanned as a one-commit repo: $shallow_out"
+pass "a shallow clone with no base fails with the fetch hint instead of scanning everything"
 
 echo "ALL PASS"

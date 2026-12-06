@@ -42,6 +42,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: `path` as a str this OS can open: on Windows, /c/foo and /cygdrive/c/foo become C:\foo.
 - def _cygpath(flag, text)
   doc: `cygpath flag text`, stripped; "" when cygpath is missing or fails.
+- def _long_path(path)
+  doc: `path` with Windows 8.3 short names expanded; unchanged elsewhere or when it does not exist.
 - def _posix_spellings(native)
   doc: Git Bash spellings of native Windows path `native`: `cygpath -u`, and /tmp/... under /tmp's folder.
 - def same_path(a, b, windows=None)
@@ -73,7 +75,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - has_text()
 - is_allowed()
 - marker_state()
-  doc: Echo "ok" if the text has an inline marker with a reason, "noreason" if the marker has none.
+  doc: Inline exception: a comment `harness-allow: <reason>` on the matching line or the line before. marker_state TEXT REGEX echoes "ok" when TEXT holds a valid marker for REGEX, nothing when it has no marker, else why the marker is void: notcomment, noreason or codereason. A marker counts only as a comment: its leader (#, //, /*, <!-- or --) starts the line or follows a space, and the code before it has balanced quotes, so a marker inside a string, identifier or URL is not one. The reason ends at the comment's closer and must not be the banned code.
+- pattern_hits()
 
 ## factory/check-proof.sh
 
@@ -81,7 +84,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## factory/checks.sh
 - run()
+- need_python()
 - need_pytest()
+- is_pytest_file()
+  doc: A pytest-style file imports pytest (whatever its runner: pytest.main() exits 0 unless its result is passed to sys.exit), or defines test functions with no runner: as a plain script it would exit 0.
 
 ## factory/evals/README.md
 - # Local eval cases
@@ -120,7 +126,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
 - def ignored(rel, patterns)
 - def fnmatch_path(text, pat)
+- def git_links(root)
+  doc: Paths git records as symlinks (mode 120000), whatever is on disk.
+- def source_path(root, rel, links)
+  doc: The file to read for rel, or None; a git symlink reads its target.
 - def iter_files(root, patterns)
+  doc: Sorted (rel, path) pairs; rel always uses / so order and output match on every OS.
 - def emit(symbols, kind, sig, doc)
 - class Pending
 - def __init__(self)
@@ -136,7 +147,7 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def first_heading(text)
 - def nested_agents(root, patterns)
 - def render_file(rel, symbols)
-- def parse_file(root, rel)
+- def parse_file(rel, path)
 - def render(root, patterns)
 - def main(argv)
 
@@ -145,7 +156,27 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - block()
 
 ## install.sh
+- gitpath()
+- record()
+  doc: record REL: before the install first changes REL (a path in the target), note in $work/manifest whether it existed, and keep a copy of it, so a rollback undoes this install and nothing else.
+- standin()
+  doc: standin PATH: symlink target, or the text of a core.symlinks=false stand-in file. CR and a trailing newline do not count; backslashes are slashes. Empty if PATH is neither.
+- same()
+  doc: same A B: two links to the same place (a stand-in file counts as its target), or two files with the same exec bit and the same bytes. CRLF and LF are the same text, so a core.autocrlf checkout is not a change.
+- copy_tree()
+  doc: copy_tree SRC REL: like cp -R SRC TARGET/REL, but files already identical are left alone (dates kept) and every change is recorded first. A link is copied as a link (cp -R does not follow it).
+- append_lines()
+  doc: append_lines FILE LINE...: add lines at the end of FILE (created if missing). An unterminated last line is ended first, so nothing is merged into it; a CRLF file gets CRLF lines; existing bytes stay.
+- rollback()
+  doc: On any failure from here on, undo exactly what this install changed, from its manifest, so a re-run works. No hard reset and no git clean: files the install did not touch (dirty, untracked, ignored) are left alone.
+- keep_moved()
+  doc: After a successful install: files from the old skill trees that the backup lacks (git ignores them) are kept under the git dir, never committed, instead of being deleted with $work.
+- on_exit()
 - link_or_copy()
+- rel_in()
+  doc: rel_in PATH DIR: print PATH relative to DIR and succeed when PATH is DIR or inside it. Compares folders, not spellings (/tmp and /private/tmp, C:/ and /c/, case); links are resolved first.
+- has_line()
+  doc: has_line FILE LINE: true when LINE is a whole line of FILE. CR is stripped first, because a core.autocrlf checkout is CRLF and a CR in grep's pattern is dropped on Git Bash.
 
 ## interop/a2a/MAPPING.md
 - # A2A records to manager records
@@ -283,7 +314,12 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: Built-in defaults always apply. .harness/ignore-paths.txt adds more.
 - def ignored(rel, patterns)
 - def fnmatch_path(text, pat)
+- def git_links(root)
+  doc: Paths git records as symlinks (mode 120000), whatever is on disk.
+- def source_path(root, rel, links)
+  doc: The file to read for rel, or None; a git symlink reads its target.
 - def iter_files(root, patterns)
+  doc: Sorted (rel, path) pairs; rel always uses / so order and output match on every OS.
 - def emit(symbols, kind, sig, doc)
 - class Pending
 - def __init__(self)
@@ -299,9 +335,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def first_heading(text)
 - def nested_agents(root, patterns)
 - def render_file(rel, symbols)
-- def parse_file(root, rel)
+- def parse_file(rel, path)
 - def render(root, patterns)
 - def main(argv)
+
+## tests/lib.sh
+- copy_gate()
+  doc: copy_gate DEST_BIN_DIR: the gate and the portable.py it imports, gate executable. Source dir: $GATE_SRC_DIR, else $HARNESS/factory/bin, else this file's ../factory/bin.
 
 ## tests/test_a2a.py
 - doc: Local A2A cards match the schema subset and name no public URL.
@@ -312,6 +352,13 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 ## tests/test_agents_skills.sh
 - fail()
 - pass()
+
+## tests/test_bash32.sh
+- fail()
+- pass()
+- matcher()
+  doc: list ROOT: tracked shell scripts, one relative path per line. scan ROOT FILE...: one "file:line: feature: text" per bash 4+ use; exit 1 on any.
+- echo()
 
 ## tests/test_checks.sh
 - fail()
@@ -324,8 +371,21 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - fixture()
   doc: fixture: a fresh tree with stubbed pattern/proof gates; sets $fx.
 - run_checks()
-  doc: run_checks [PATH]: sets $out and $code.
+  doc: run_checks [PATH]: runs the fixture's checks.sh from inside the fixture; sets $out and $code.
 - log()
+- signal()
+  doc: Real pytest signals, each with a passing pytest-style test.
+
+## tests/test_checks_worktree.sh
+- fail()
+- pass()
+- make_main()
+  doc: make_main NAME EXIT: a main checkout with the check scripts, the gate, and tests/ok.sh exiting EXIT.
+- add_worktree()
+  doc: add_worktree NAME EXIT: a linked worktree on branch job whose tests/ok.sh exits EXIT; sets wt.
+- run_in()
+  doc: run_in DIR MAIN: run MAIN's checks.sh with DIR as the working directory; sets out and code.
+- gate()
 
 ## tests/test_deny.sh
 - fail()
@@ -349,11 +409,57 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - setup()
 - run_hook()
 
+## tests/test_gate_portable_missing.sh
+- fail()
+- pass()
+- setup()
+  doc: setup ROOT: a git repo whose gate passes (checks.sh exits 0, no replay) with a hook transcript.
+- run()
+  doc: run NAME ROOT ARGS...: run a factory/bin script; sets out (stdout+stderr), err (stderr), code.
+- names_path()
+  doc: True when TEXT names WANT. Git Bash pwd and Windows Python spell one file as /tmp/..., C:\Users\...\Temp\..., or C:/Users/.../Temp/...
+- check()
+  doc: check WHAT: missing-portable failure in $code/$err/$out.
+
+## tests/test_gitattributes.sh
+- fail()
+- pass()
+
 ## tests/test_guards.sh
 - fail()
 - pass()
 
+## tests/test_install.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- clean()
+
+## tests/test_install_idempotent.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- clean()
+- snap()
+- answers()
+
+## tests/test_install_rollback.sh
+- fail()
+- pass()
+- mkrepo()
+- commit_all()
+- is()
+- fakedate()
+  doc: fakedate DIR REPO: a `date` that makes the user's edits in REPO mid-install, then prints a fixed stamp.
+- user_state()
+
 ## tests/test_instruction_files.sh
+- fail()
+- pass()
+
+## tests/test_job_cost.sh
 - fail()
 - pass()
 
@@ -370,6 +476,19 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - def test_determinism_and_check(self)
 - def test_builtin_ignore_without_file(self)
 - def test_nested_agents_section(self)
+- def load_map()
+- def git(*args)
+- class CrossOsTests
+  doc: The map must be byte-identical on macOS, Linux and Windows.
+- def setUp(self)
+- def tearDown(self)
+- def tree(self, name, newline='\n')
+- def map_bytes(self, root)
+- def test_section_order_with_windows_separators(self)
+- def test_crlf_sources_match_lf(self)
+- def test_output_is_lf_and_check_accepts_crlf_checkout(self)
+- def test_symlink_text_pointer_matches_real_link(self)
+- def test_materialized_link_is_read_as_itself(self)
 
 ## tests/test_metrics.sh
 - fail()
@@ -398,7 +517,8 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## tests/test_portable_win.py
 - doc: Windows portability checks that run on every OS: token-setup batch mode, git text links, path spellings.
-- def load_token_setup()
+- def load_bin(name)
+  doc: factory/bin/<name> as a fresh module.
 - class FakeTTY
   doc: stdin that claims to be a terminal, as Git Bash reports for </dev/null.
 - def isatty(self)
@@ -419,14 +539,31 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
   doc: job's transcript lookup: slug from one spelling of the repo, Job folder line in another.
 - def win_tmp_alias()
   doc: Git Bash's /tmp maps to a Windows Temp folder; a Job folder logged as /tmp/... still matches.
+- def win_short_temp()
+  doc: TEMP given as an 8.3 short name (SOMEUS~1) still yields the /tmp alias for the long path, and back.
+- def gate_native_paths()
+  doc: gate uses job.json's worktree and the hook's transcript path natively, though Git Bash wrote /c/...
+- def job_flow_repo()
+  doc: job flow init --repo /c/... records repo and worktree natively, not as \c\... on the current drive.
 
 ## tests/test_promote.sh
 - fail()
 - pass()
 
+## tests/test_push_guard_spellings.sh
+- fail()
+- pass()
+- run_hook()
+  doc: run_hook ENV_VALUE CMD: ENV_VALUE "-" runs the hook with HARNESS_ALLOW_PUSH unset.
+- expect()
+
 ## tests/test_references.sh
 - fail()
 - pass()
+- scan()
+- fixture()
+  doc: fixture LABEL REL CONTENT: a temp repo with one staged file.
+- expect_caught()
 
 ## tests/test_rtk_wrap.sh
 - fail()
@@ -454,7 +591,10 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - class Handler
 - def do_POST(self)
 - def log_message(self, fmt, *args)
-- def run_cli(tmp, extra)
+- class ProxyHandler
+- def _any(self)
+- def log_message(self, fmt, *args)
+- def run_cli(tmp, extra, env=None)
 - def inject(url, body)
 
 ## tests/test_swarm.sh
@@ -485,12 +625,18 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 - new_job()
 - route()
 - return()
+- pick()
+  doc: --- reviewer steps get their review skill ----------------------------------
+- has_baseline()
 
 ## tests/test_verifier.sh
 - fail()
 - pass()
 - job()
 - bundle()
+
+## tests/test_verify_harness.py
+- doc: tools/verify_harness.py: a copied skill dir must match in every file, and the
 
 ## tests/test_walk.sh
 - fail()
@@ -548,6 +694,9 @@ Always check CODE_MAP.md first to locate files and symbols before searching or r
 
 ## tools/verify_harness.py
 - doc: Check this harness template: hook syntax, in-repo redaction, and the shared gate.
+- def check_toml(text)
+  doc: Tiny TOML check: comments, [tables], and key = value where value is JSON-shaped.
+- def same_tree(a, b)
 - def link_ok(link, target, canon)
 
 ## tools/verify_manager.py

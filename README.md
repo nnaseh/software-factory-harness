@@ -26,9 +26,9 @@ An issue labeled `factory` enters the queue. A person approves the plan before a
 
 `skills/` is the only copy of the skill tree. `.agents/skills/<name>` is the tool-neutral link into it. `.claude/skills/<name>` points through `.agents/skills`. Install into a target the owner names. The script refuses a dirty worktree or a public GitHub repo, backs up an existing harness, creates the local branch `factory/baseline`, copies this tree, installs the pre-push hook, and makes one local commit. It does not add a remote and it does not push.
 
-`~/AI_Projects/factory-harness/install.sh /absolute/path/to/repo`
+`/path/to/factory-harness/install.sh /absolute/path/to/repo`
 
-Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) runs the first of these that applies: project checks (`tests/*.sh`, `tests/*.py`, verifier scripts under `tools/`; with pyproject.toml, pytest.ini or setup.cfg, `tests/*.py` go through pytest), then `.harness/checks.d/*.sh` in sorted order, then auto-detect (Cargo.toml, package.json, pytest). When nothing applies it exits 1 and says how to add checks. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
+Install asks five questions and writes the token workflow below, unless you pass `--skip-token-setup` or there is no terminal and no answers file. [factory/checks.sh](factory/checks.sh) checks the tree it is called from (the job's worktree), not its own checkout. It runs project checks (`tests/*.sh`, `tests/*.py`, verifier scripts under `tools/`; pytest-style `tests/*.py` go through pytest), and then also `.harness/checks.d/*.sh` in sorted order or, when there are none, every auto-detected stack (Cargo.toml, package.json, pytest). Pytest runs only on a real pytest signal (pytest.ini, a pytest section in pyproject.toml, setup.cfg or tox.ini, conftest.py, or pytest-style test files), and a detected tool that is not installed fails the run. When nothing applies it exits 1 and says how to add checks. First job: label a GitHub issue `factory`, then in the target run `/factory run` (the queue) or `/factory run <n>` (one issue). See [skills/factory/SKILL.md](skills/factory/SKILL.md).
 
 To design a staged workspace, use [skills/workspace-architect](skills/workspace-architect/SKILL.md). To check that `AGENTS.md` and `CONTEXT.md` links resolve, run `bash factory/check-walk.sh /path/to/workspace`.
 
@@ -65,9 +65,9 @@ Ignore paths come from one list, `factory/templates/ignore-paths.txt`. Setup cop
 
 - Repos stay private. No force-push, no amending a pushed commit, and no direct push to `main` or `master`.
 - Merges that land on `main` or `master` are merge commits (`git merge --no-ff`).
-- [guards/push-guard.sh](guards/push-guard.sh) blocks `git push` unless `HARNESS_ALLOW_PUSH=1`, and only after the owner approves that push.
-- The same guards block `--yolo`, `--always-approve`, `--dangerously-*`, `bypassPermissions`, and reads of credentials or `.env` files.
-- Logins are subscription logins. Longer form: [factory/GUARDRAILS.md](factory/GUARDRAILS.md).
+- [guards/push-guard.sh](guards/push-guard.sh) blocks `git push` unless `HARNESS_ALLOW_PUSH=1`, and only after the owner approves that push. Give it as the prefix on that one push command (`HARNESS_ALLOW_PUSH=1 git push origin <branch>`). The Bash hook ignores an exported or earlier-set value, and a push to `main` or `master`, a force push, or a delete stays blocked even with it.
+- The Bash hook [.claude/hooks/deny-dangerous.sh](.claude/hooks/deny-dangerous.sh) blocks `--yolo`, `--always-approve`, `--dangerously-*`, `bypassPermissions`, and shell commands that read credentials or `.env` files. For the Read tool, `Read(**/.env)` and `Read(**/.env.*)` are in the `permissions.deny` list of [.claude/settings.json](.claude/settings.json).
+- Logins are subscription logins. `factory/bin/swarm` drops credential variables from each worker's environment: every `HARNESS_*` name, names ending in `_KEY`, `_KEY_ID`, `_APIKEY`, `_PAT`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PASSWD`, `_CREDENTIAL(S)` or `_HEADERS`, names containing `AUTH` (except `GIT_AUTHOR_*`, `GIT_COMMITTER_*` and `SSH_AUTH_SOCK`), and names starting `AWS_`, `OPENROUTER_`, `OPENAI_`, `GEMINI_`, `XAI_`, `AZURE_OPENAI_`, `ANTHROPIC_BEDROCK_`, `ANTHROPIC_VERTEX_`, `ANTHROPIC_FOUNDRY_` or `CLAUDE_CODE_USE_`. That includes `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, so each CLI uses its own subscription login. No token is read or logged: only the names are matched and dropped. Log each CLI in on its own before a swarm run; a CLI that only had an env token has no login in the worker. Longer form: [factory/GUARDRAILS.md](factory/GUARDRAILS.md).
 
 ## Job states
 

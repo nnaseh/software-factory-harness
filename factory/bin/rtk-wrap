@@ -13,12 +13,18 @@ if command -v rtk >/dev/null 2>&1; then
       # native program directly, unfiltered; sh reads its shebang.
       t=$1
       case "$t" in */*|*\\*) ;; *) t=$(command -v "$t" 2>/dev/null) || t=$1 ;; esac
+      # Still no path: a builtin, function or unknown name. Never probe the current folder for it.
+      case "$t" in */*|*\\*) ;; *) exec "$@" ;; esac
       case "$t" in
         *.[eE][xX][eE]|*.[cC][mM][dD]|*.[bB][aA][tT]|*.[cC][oO][mM]) ;;
         *) [ -f "$t.exe" ] || exec "$@" ;;
       esac
       ;;
   esac
+  # The same rtk and do-not-track opt-outs swarm workers get (factory/bin/swarm TELEMETRY_OFF).
+  RTK_TELEMETRY_DISABLED=1
+  DO_NOT_TRACK=1
+  export RTK_TELEMETRY_DISABLED DO_NOT_TRACK
   exec rtk run "$@"
 fi
 exec "$@"

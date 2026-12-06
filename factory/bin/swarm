@@ -53,6 +53,19 @@ TELEMETRY_OFF = {
     "RTK_TELEMETRY_DISABLED": "1",
     "OLLAMA_NO_CLOUD": "1",
 }
+# Env names child_env strips: keys, tokens, secrets, passwords, credentials, custom
+# headers (ANTHROPIC_CUSTOM_HEADERS can carry auth), anything with AUTH (OAuth, auth
+# tokens), and provider switches (cloud accounts, Bedrock, Vertex, Foundry).
+# CLAUDE_CODE_OAUTH_TOKEN is stripped on purpose: workers use each CLI's stored
+# subscription login, so a setup that only has an env token must log in first.
+# SSH_AUTH_SOCK is kept: a socket path, needed for commit signing. GIT_AUTHOR_* is git identity.
+CREDENTIAL_NAME = re.compile(
+    r"(?:_KEY|_KEY_ID|_APIKEY|_PAT|_TOKEN|_SECRET|_PASSWORD|_PASSWD|_CREDENTIALS?|_HEADERS)$"
+    r"|^(?!GIT_AUTHOR_|GIT_COMMITTER_|SSH_AUTH_SOCK$).*AUTH"
+    r"|^(?:AWS|OPENROUTER|OPENAI|GEMINI|XAI|AZURE_OPENAI)_"
+    r"|^ANTHROPIC_(?:BEDROCK|VERTEX|FOUNDRY)_"
+    r"|^CLAUDE_CODE_USE_"
+)
 # Worker-only flags. child_env assigns these after stripping HARNESS_*.
 WORKER_ENV = {
     "FACTORY_SWARM_CHILD": "1",
@@ -217,15 +230,12 @@ def argv_for(binary, cli, prompt, worktree, roles):
 
 def child_env(bin_dir):
     env = os.environ.copy()
+    # Strip HARNESS_* and every CREDENTIAL_NAME match (CLAUDE_CODE_OAUTH_TOKEN, *_API_KEY, ...)
+    # so each CLI uses its own subscription login. No token is read or logged: only the
+    # names are matched and dropped; values are never read, printed or written.
     for key in list(env):
-        if key.startswith("HARNESS_"):
+        if key.startswith("HARNESS_") or CREDENTIAL_NAME.search(key.upper()):
             env.pop(key, None)
-    for key in (
-        "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "CLAUDE_API_KEY",
-        "GH_TOKEN", "GITHUB_TOKEN",
-        "GOOGLE_API_KEY", "GEMINI_API_KEY",
-    ):
-        env.pop(key, None)
     env.update(TELEMETRY_OFF)
     env.update(WORKER_ENV)
     if bin_dir:

@@ -123,8 +123,10 @@ def post_json(url, body):
         headers={"Content-Type": "application/json"},
         method="POST",
     )
+    # Empty ProxyHandler: never route the source text through an env or system proxy.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             payload = response.read().decode("utf-8")
     except urllib.error.URLError as exc:
         die(f"local model request failed: {exc.reason}")

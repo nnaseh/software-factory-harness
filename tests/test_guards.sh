@@ -4,7 +4,8 @@
 set -euo pipefail
 
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
-GUARD="$HARNESS/guards/push-guard.sh"
+# An optional first argument (or GUARD_OVERRIDE) points the suite at another copy of the guard.
+GUARD="${1:-${GUARD_OVERRIDE:-$HARNESS/guards/push-guard.sh}}"
 tmp=$(mktemp -d /tmp/factory-harness-test.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -37,6 +38,17 @@ set -e
 [[ "$main_code" -ne 0 ]] || fail "push to main was allowed"
 grep -q 'direct push' <<<"$main_out" || fail "main push was not named: $main_out"
 pass "2b direct push to main stays blocked"
+
+# 2c. A core.hooksPath that git -c hands to the hook through its env is refused even with the variable set.
+for spec in "GIT_CONFIG_PARAMETERS='core.hooksPath'='/tmp/h'" "GIT_CONFIG_KEY_0=CORE.HOOKSPATH"; do
+  set +e
+  hp_out=$(env HARNESS_ALLOW_PUSH=1 GIT_CONFIG_COUNT=1 "$spec" "$GUARD" </dev/null 2>&1)
+  hp_code=$?
+  set -e
+  [[ "$hp_code" -ne 0 ]] || fail "push allowed with $spec: $hp_out"
+  grep -q 'core.hooksPath' <<<"$hp_out" || fail "hooksPath reason missing for $spec: $hp_out"
+done
+pass "2c push guard refuses core.hooksPath carried in GIT_CONFIG_PARAMETERS or GIT_CONFIG_KEY_n"
 
 # 3. Approver config and instructions: no auto-merge, needs-human required.
 python3 - "$HARNESS" <<'PY'
@@ -85,7 +97,8 @@ fi
 # 5. Gate runs a placeholder checks.sh in a throwaway repo.
 gate="$tmp/gate"
 mkdir -p "$gate/factory/bin" "$gate/factory/jobs/001-placeholder/round-1"
-cp "$HARNESS/factory/bin/gate" "$gate/factory/bin/gate"
+. "$HARNESS/tests/lib.sh"
+copy_gate "$gate/factory/bin"
 cp "$HARNESS/factory/config.json" "$gate/factory/config.json"
 cat > "$gate/factory/checks.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -93,7 +106,7 @@ set -euo pipefail
 echo "placeholder checks ok"
 exit 0
 EOF
-chmod +x "$gate/factory/checks.sh" "$gate/factory/bin/gate"
+chmod +x "$gate/factory/checks.sh"
 python3 - "$gate" <<'PY'
 import json, sys
 from pathlib import Path
@@ -102,6 +115,7 @@ job = {"worktree": str(root), "round": 1}
 (root / "factory/jobs/001-placeholder/job.json").write_text(json.dumps(job))
 PY
 git -C "$gate" init -b main >/dev/null
+git -C "$gate" config core.autocrlf false
 git -C "$gate" config user.email fixture@example.com
 git -C "$gate" config user.name fixture
 git -C "$gate" add factory
@@ -125,7 +139,7 @@ printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-patterns.sh"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$plain/factory/check-proof.sh"
 chmod +x "$plain/factory/checks.sh" "$plain/factory/check-patterns.sh" "$plain/factory/check-proof.sh"
 set +e
-plain_out=$(bash "$plain/factory/checks.sh" 2>&1)
+plain_out=$(cd "$plain" && bash "$plain/factory/checks.sh" 2>&1) # checks.sh checks the caller's tree
 plain_code=$?
 set -e
 [[ "$plain_code" -eq 1 ]] || fail "unconfigured checks.sh exited $plain_code: $plain_out"
@@ -136,6 +150,7 @@ pass "5b unconfigured checks.sh exits 1 with the placeholder"
 dirty="$tmp/dirty"
 mkdir -p "$dirty"
 git -C "$dirty" init -b main >/dev/null
+git -C "$dirty" config core.autocrlf false
 git -C "$dirty" config user.email fixture@example.com
 git -C "$dirty" config user.name fixture
 git -C "$dirty" commit --allow-empty -m "init" >/dev/null
@@ -153,6 +168,7 @@ clean="$tmp/clean"
 bare="$tmp/bare.git"
 mkdir -p "$clean"
 git -C "$clean" init -b main >/dev/null
+git -C "$clean" config core.autocrlf false
 git -C "$clean" config user.email fixture@example.com
 git -C "$clean" config user.name fixture
 git -C "$clean" commit --allow-empty -m "init" >/dev/null

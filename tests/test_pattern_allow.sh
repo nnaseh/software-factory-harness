@@ -21,6 +21,7 @@ make_repo() {
   local r="$tmp/$1"
   mkdir -p "$r/$(dirname "$2")"
   git -C "$r" init -b main >/dev/null
+  git -C "$r" config core.autocrlf false
   git -C "$r" config user.email fixture@example.com
   git -C "$r" config user.name fixture
   printf 'x\n' >"$r/base.txt"
@@ -133,5 +134,67 @@ out=$(cd "$r2" && env -u HARNESS_PATTERN_ALLOW bash "$h/factory/check-patterns.s
 set -e
 [[ "$code" -eq 1 ]] || fail "case 7 default allowlist let an unmatched path through: $out"
 pass "default .harness/pattern-allow.tsv is read when no override is set"
+
+# 8. The marker counts only as a comment: not inside a string, an identifier or a URL.
+n=0
+for line in "$USE x = \"a # $MARK debounce\";" "$USE x = my$MARK debounce;" "$USE // see http://h/x#$MARK debounce"; do
+  n=$((n + 1))
+  r=$(make_repo "c8$n" a.js "$line")
+  run_check "$r"
+  [[ "$code" -eq 1 ]] || fail "case 8 [$line] was honoured: $out"
+  grep -q 'must be a comment' <<<"$out" || fail "case 8 [$line] gave no comment hint: $out"
+done
+pass "a marker inside a string, identifier or URL is not honoured"
+
+# 9. The reason must be words, not the banned code or the code after a closed comment.
+n=0
+for line in "/* $MARK */ $USE" "$USE // $MARK —" "$USE // $MARK $USE"; do
+  n=$((n + 1))
+  r=$(make_repo "c9$n" a.js "$line")
+  run_check "$r"
+  [[ "$code" -eq 1 ]] || fail "case 9 [$line] was honoured: $out"
+done
+grep -q 'reason is the banned code' <<<"$out" || fail "case 9 gave no banned-code hint: $out"
+pass "an empty reason, punctuation, or the banned code as the reason is not honoured"
+
+# 10. A marker covers one pattern: a line matching two still fails, on the same line or the next.
+TODO="TO""DO hack"
+r=$(make_repo c10 a.js "$USE /* $TODO */ // $MARK debounce for typing")
+run_check "$r"
+[[ "$code" -eq 1 ]] || fail "case 10 same line exited $code: $out"
+[[ "$(grep -c 'covers one banned pattern' <<<"$out")" -eq 2 ]] || fail "case 10 same line: $out"
+r=$(make_repo c10b a.js "// $MARK debounce for typing
+$USE /* $TODO */")
+run_check "$r"
+[[ "$code" -eq 1 ]] && grep -q 'a.js:2:.*covers one banned pattern' <<<"$out" || fail "case 10 next line: $code $out"
+pass "a marker does not exempt a second banned pattern on the same or the next line"
+
+# 11. Comment styles that hold: # with an apostrophe in the reason, <!-- -->, and the
+# form tests/test_portable.sh uses.
+SLEEP="time.sl""eep(1)"
+r=$(make_repo c11 a.py "    $SLEEP  # $MARK fixture hold time, the test asserts the second locker waited for it
+x = 1  # it's fine
+$USE  # $MARK it's a debounce
+<!-- $MARK debounce for typing --> $USE")
+run_check "$r"
+[[ "$code" -eq 0 && -z "$out" ]] || fail "case 11 exited $code: $out"
+pass "comment markers with #, <!-- --> and an apostrophe in the reason are honoured"
+
+# 12. An escaped quote cannot balance the count and smuggle a marker out of a string; an odd
+# apostrophe before the marker stays rejected and the note says to use the line before,
+# which works for such lines.
+n=0
+for line in "$USE s = \"a\\\" # $MARK debounce\";" "$USE s = \"it's\" # $MARK debounce"; do
+  n=$((n + 1))
+  r=$(make_repo "c12$n" a.py "$line")
+  run_check "$r"
+  [[ "$code" -eq 1 ]] || fail "case 12 [$line] was honoured: $out"
+  grep -q 'comment-only line before it' <<<"$out" || fail "case 12 [$line] gave no move hint: $out"
+done
+r=$(make_repo c12p a.py "# $MARK debounce for typing
+$USE s = \"a\\\" # x\"")
+run_check "$r"
+[[ "$code" -eq 0 && -z "$out" ]] || fail "case 12 previous-line marker exited $code: $out"
+pass "an escaped quote does not forge a comment; odd quotes point to the previous-line marker, which works"
 
 echo "ALL PASS"

@@ -80,7 +80,8 @@ STEP_DEFAULTS = {
     "builder": "tdd",
     "reviewer-code": "blast-radius",
     "reviewer-security": "boundary-review",
-    "reviewer-ui": "experience-review",
+    # UI lens reviews the look against the spec or brief; UX lens walks the person's path.
+    "reviewer-ui": "design-review",
     "reviewer-ux": "experience-review",
     "approver": "prove-it-works",
     "verifier": "prove-it-works",

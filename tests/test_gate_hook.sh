@@ -3,7 +3,7 @@
 set -euo pipefail
 
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
-GATE_SRC="$HARNESS/factory/bin/gate"
+. "$HARNESS/tests/lib.sh"
 tmp=$(mktemp -d /tmp/factory-harness-gate-hook.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -13,10 +13,9 @@ pass() { printf 'PASS: %s\n' "$*"; }
 setup() {
   local root="$1"
   local checks="$2"
-  mkdir -p "$root/factory/bin" "$root/factory/jobs/001-job"
-  cp "$GATE_SRC" "$root/factory/bin/gate"
+  mkdir -p "$root/factory/jobs/001-job"
+  copy_gate "$root/factory/bin"
   cp "$HARNESS/factory/config.json" "$root/factory/config.json"
-  chmod +x "$root/factory/bin/gate"
   printf '%s\n' "$checks" >"$root/factory/checks.sh"
   chmod +x "$root/factory/checks.sh"
   python3 - "$root" <<'PY'
@@ -41,11 +40,8 @@ run_hook() {
 
 failing="$tmp/fail"
 setup "$failing" $'#!/usr/bin/env bash\necho checks failed\nexit 7\n'
-event_first=$(python3 - "$failing" <<'PY'
-import json, sys
-print(json.dumps({"agent_transcript_path": sys.argv[1] + "/transcript.jsonl"}))
-PY
-)
+# Spelled by bash (/tmp/... in Git Bash), as a hook event may be; the gate must still open it.
+event_first=$(printf '{"agent_transcript_path": "%s/transcript.jsonl"}' "$failing")
 event_again=$(python3 - "$failing" <<'PY'
 import json, sys
 print(json.dumps({

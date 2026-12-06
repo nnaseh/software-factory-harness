@@ -35,7 +35,12 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # no __pycache__ in the installed repo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from portable import lock_exclusive, native_path, path_regex, path_spellings  # noqa: E402
+try:
+    from portable import lock_exclusive, native_path, path_regex, path_spellings  # noqa: E402
+except ImportError:  # one line, not a traceback
+    print(f"job: portable.py is missing; expected next to job at {Path(__file__).resolve().parent / 'portable.py'}",
+          file=sys.stderr)
+    sys.exit(2)
 
 def factory_root():
     override = os.environ.get("HARNESS_FACTORY_ROOT")
@@ -129,7 +134,12 @@ def load(job_id):
     if job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "a")
         lock_exclusive(_locks[job_id])
-    return json.loads(path.read_text())
+    job = json.loads(path.read_text())
+    # A hand-edited job.json may hold a Git Bash spelling (/tmp/x, /c/x) native Python cannot open.
+    for key in ("worktree", "repo"):
+        if job.get(key):
+            job[key] = native_path(job[key])
+    return job
 
 
 def save(job):
@@ -293,34 +303,35 @@ def cost_usd(job):
     total = 0.0
     unpriced = set()
     paths = [p for d in transcripts_dirs() for p in d.glob("*/subagents/agent-*.jsonl")]
+    # One seen-set across files and slug folders: a copied transcript must not count twice.
+    usage_by_message = {}
     for path in dict.fromkeys(paths):
-        with path.open() as f:
+        with path.open(encoding="utf-8", errors="replace") as f:
             first = f.readline()
             if not first or not needle.search(prompt_text(first)):
                 continue
-            usage_by_message = {}
             for line in f:
                 entry = json.loads(line)
                 msg = entry.get("message")
                 if entry.get("type") == "assistant" and isinstance(msg, dict) and msg.get("usage"):
                     usage_by_message[msg["id"]] = (msg["model"], msg["usage"])
-        for model, u in usage_by_message.values():
-            tokens = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
-                      + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0))
-            if tokens == 0:
-                continue
-            p = prices.get(model)
-            if not isinstance(p, dict) or not all(isinstance(p.get(k), (int, float)) for k in PRICE_KEYS):
-                unpriced.add(model)  # left out of the total, which is then partial
-                continue
-            split = u.get("cache_creation") or {}
-            write_1h = split.get("ephemeral_1h_input_tokens", 0)
-            write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
-            total += (u.get("input_tokens", 0) * p["input"]
-                      + u.get("output_tokens", 0) * p["output"]
-                      + write_5m * p["cache_write_5m"]
-                      + write_1h * p["cache_write_1h"]
-                      + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
+    for model, u in usage_by_message.values():
+        tokens = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
+                  + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0))
+        if tokens == 0:
+            continue
+        p = prices.get(model)
+        if not isinstance(p, dict) or not all(isinstance(p.get(k), (int, float)) for k in PRICE_KEYS):
+            unpriced.add(model)  # left out of the total, which is then partial
+            continue
+        split = u.get("cache_creation") or {}
+        write_1h = split.get("ephemeral_1h_input_tokens", 0)
+        write_5m = u.get("cache_creation_input_tokens", 0) - write_1h
+        total += (u.get("input_tokens", 0) * p["input"]
+                  + u.get("output_tokens", 0) * p["output"]
+                  + write_5m * p["cache_write_5m"]
+                  + write_1h * p["cache_write_1h"]
+                  + u.get("cache_read_input_tokens", 0) * p["cache_read"]) / 1e6
     return round(total, 2), sorted(unpriced)
 
 
@@ -646,7 +657,7 @@ def cmd_flow_init(pos, opts):
         die("flow init needs --issue N")
     if not title or not title.strip():
         die("flow init needs --title TEXT")
-    repo = Path(opts.get("repo") or REPO).resolve()
+    repo = Path(native_path(opts.get("repo") or REPO)).resolve()
     JOBS.mkdir(parents=True, exist_ok=True)
     numbers = [int(p.name.split("-")[0]) for p in JOBS.iterdir() if p.name[:3].isdigit()]
     job_id = f"{max(numbers, default=0) + 1:03d}-{slugify(title)}"

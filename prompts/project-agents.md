@@ -19,6 +19,6 @@ Explorer, implementer, and reviewer coordinate the work from `manager/roles/`. T
 
 ## Guardrails
 
-No force-push. No direct push to `main` or `master`. Merges use `git merge --no-ff`. Push only when `HARNESS_ALLOW_PUSH=1` is already set for a push the owner approved. Do not pass `--yolo`, `--always-approve`, `--dangerously-*`, or `bypassPermissions`. Do not read `~/.grok/auth.json`, Keychain, or `.env` files.
+No force-push. No direct push to `main` or `master`. Merges use `git merge --no-ff`. Push only for a push the owner approved, with `HARNESS_ALLOW_PUSH=1` as the prefix on that one push command (`HARNESS_ALLOW_PUSH=1 git push origin <branch>`); an exported value does not count. Do not pass `--yolo`, `--always-approve`, `--dangerously-*`, or `bypassPermissions`. Do not read `~/.grok/auth.json`, Keychain, or `.env` files.
 
 Preserve every instruction that was already in this file. Add project facts under the sections above.

@@ -12,6 +12,7 @@ set -euo pipefail
 
 root="."
 map=""
+has_baseline=0
 paths=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -23,8 +24,12 @@ while [[ $# -gt 0 ]]; do
       map="${2:-}"
       shift 2
       ;;
+    --has-baseline)
+      has_baseline=1
+      shift
+      ;;
     -h|--help)
-      echo "usage: check-proof.sh [--root DIR] [--map FILE] [path...]" >&2
+      echo "usage: check-proof.sh [--root DIR] [--map FILE] [path...] | [--root DIR] --has-baseline" >&2
       exit 2
       ;;
     --)
@@ -48,6 +53,21 @@ if [[ -z "$root" || ! -d "$root" ]]; then
   exit 2
 fi
 root=$(cd -P "$root" && pwd)
+
+# The one place that decides visual-parity vs greenfield review: a real file under
+# proof/baseline/. Dotfiles and dot folders (.gitkeep, .DS_Store) do not count.
+if [[ "$has_baseline" -eq 1 ]]; then
+  found=""
+  if [[ -d "$root/proof/baseline" ]]; then
+    found=$(find "$root/proof/baseline" -mindepth 1 \( -name '.*' -prune \) -o \( -type f -print -quit \))
+  fi
+  if [[ -n "$found" ]]; then
+    echo "baseline: yes"
+    exit 0
+  fi
+  echo "baseline: no"
+  exit 1
+fi
 
 if [[ ${#paths[@]} -eq 0 ]]; then
   if [[ -z "$map" ]]; then

@@ -3,6 +3,7 @@
 # factory/checks.sh also runs factory/check-patterns.sh. When the verify
 # command is not checks.sh, this hook runs the pattern gate itself.
 # The command comes from HARNESS_VERIFY_CMD, then .harness-verify, then factory/checks.sh.
+# In a git repo .harness-verify is read from HEAD, so an uncommitted edit cannot weaken it.
 # A second stop after a failure still blocks. stop_hook_active is not a pass.
 # HARNESS_STOP_VERIFY stops the hook from running again inside the check it started.
 SELF_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"  # <repo>/.claude/hooks -> <repo>
@@ -12,7 +13,9 @@ if [ -n "${HARNESS_STOP_VERIFY:-}" ]; then
   exit 0
 fi
 export HARNESS_STOP_VERIFY=1
+IN_GIT=0
 if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  IN_GIT=1
   status_out=$(git -C "$ROOT" status --porcelain --untracked-files=normal) || status_out="dirty"
   # No tracked changes and no untracked files against HEAD: nothing to check.
   if [ -z "$status_out" ]; then
@@ -21,8 +24,15 @@ if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 : "${EVENT:-}"
 CMD="${HARNESS_VERIFY_CMD:-}"
-if [ -z "$CMD" ] && [ -f "$ROOT/.harness-verify" ]; then
-  CMD="$(grep -v '^\s*#' "$ROOT/.harness-verify" | grep -v '^\s*$' | head -1)"
+if [ -z "$CMD" ]; then
+  VERIFY_TEXT=""
+  if [ "$IN_GIT" -eq 1 ]; then
+    # Committed copy only. No .harness-verify in HEAD falls through to factory/checks.sh.
+    VERIFY_TEXT="$(git -C "$ROOT" show HEAD:./.harness-verify 2>/dev/null)" || VERIFY_TEXT=""
+  elif [ -f "$ROOT/.harness-verify" ]; then
+    VERIFY_TEXT="$(cat "$ROOT/.harness-verify")"
+  fi
+  CMD="$(printf '%s\n' "$VERIFY_TEXT" | tr -d '\r' | grep -v '^\s*#' | grep -v '^\s*$' | head -1)"
 fi
 if [ -z "$CMD" ] && [ -f "$ROOT/factory/checks.sh" ]; then
   CMD="bash factory/checks.sh"

@@ -76,14 +76,28 @@ def _cygpath(flag, text):
     return res.stdout.strip() if res.returncode == 0 else ""
 
 
+def _long_path(path):
+    """`path` with Windows 8.3 short names expanded; unchanged elsewhere or when it does not exist."""
+    if os.name != "nt" or not path:
+        return path
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetLongPathNameW(path, buf, len(buf))
+    except (OSError, AttributeError, ValueError):
+        return path
+    return buf.value if 0 < n < len(buf) else path
+
+
 def _posix_spellings(native):
     """Git Bash spellings of native Windows path `native`: `cygpath -u`, and /tmp/... under /tmp's folder."""
     if not re.match(r"[A-Za-z]:[/\\]", native):
         return []
     # A bare root ("/", when the folder is cygpath's own root) would match every path.
     out = [s for s in (_cygpath("-u", native),) if s.startswith("/") and s.strip("/\\")]
-    tmp = _cygpath("-w", "/tmp").replace("\\", "/").rstrip("/")
-    fwd = native.replace("\\", "/")
+    # TEMP is often an 8.3 name (C:\Users\SOMEUS~1\...) while the other side is long: compare long forms.
+    tmp = _long_path(_cygpath("-w", "/tmp")).replace("\\", "/").rstrip("/")
+    fwd = _long_path(native).replace("\\", "/")
     if tmp and (fwd.lower() + "/").startswith(tmp.lower() + "/"):
         out.append("/tmp" + fwd[len(tmp):])
     return out
@@ -161,7 +175,8 @@ def follow(path):
     hops = 0
     while parts:
         cur = cur / parts.pop(0)
-        while parts and cur.is_file():
+        # A stand-in holds only a short relative path; a bigger file is a real file, not a link.
+        while parts and cur.is_file() and cur.stat().st_size <= 4096:
             hops += 1
             if hops > 40:
                 raise OSError(errno.ELOOP, "too many text links", str(cur))

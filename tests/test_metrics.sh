@@ -13,6 +13,7 @@ pass() { printf 'PASS: %s\n' "$*"; }
 repo="$tmp/repo"
 mkdir -p "$repo"
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo one >"$repo/a.txt"
@@ -41,6 +42,13 @@ grep -q 'revert_rate: 0.250' <<<"$out" || fail "revert rate: $out"
 grep -q 'merged_pr_or_commits: 1 merged PRs' <<<"$out" || fail "merged-or-commit line: $out"
 grep -q 'tokens: unavailable (not reported by CLI)' <<<"$out" || fail "missing unavailable tokens: $out"
 pass "metrics counted 4 commits, 1 merged PR, 1 revert, rate 0.250"
+
+# "all" leaves the --since array empty; bash 3.2 (/bin/bash on macOS) under set -u must not abort on it.
+sh_bin=/bin/bash
+[[ -x "$sh_bin" ]] || sh_bin=bash
+all_out=$(cd "$repo" && "$sh_bin" "$METRICS" all 2>&1) || fail "metrics all failed under $sh_bin: $all_out"
+grep -q 'window: all' <<<"$all_out" && grep -q 'commits: 4' <<<"$all_out" || fail "metrics all output: $all_out"
+pass "metrics all works with an empty --since list under $sh_bin"
 
 mkdir -p "$repo/factory/jobs/001-demo" "$repo/factory/jobs/002-plain"
 printf '%s\n' '{"ok":true}' >"$repo/factory/jobs/002-plain/worker.log"

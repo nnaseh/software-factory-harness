@@ -21,5 +21,5 @@ The stated bar is the whole bar. Proof files under `proof/` are paths checked by
 - [opening-a-pr.md](playbooks/opening-a-pr.md) for the pull request
 - [shipping.md](playbooks/shipping.md) for the handoff to a person
 - [multi-phase-plan.md](playbooks/multi-phase-plan.md) for work that needs more than one step
-- [visual-parity.md](playbooks/visual-parity.md) for a screen that must match a reference, only when `proof/baseline/` is present and non-empty
+- [visual-parity.md](playbooks/visual-parity.md) for a screen that must match a reference, only when `proof/baseline/` holds a real file (`bash factory/check-proof.sh --has-baseline` prints `baseline: yes`; dotfiles do not count)
 - [greenfield-ui-review.md](playbooks/greenfield-ui-review.md) for a UI review with no baseline, checked against the spec or design brief

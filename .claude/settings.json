@@ -46,6 +46,8 @@
   },
   "permissions": {
     "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
       "Read(node_modules/**)",
       "Read(.venv/**)",
       "Read(venv/**)",

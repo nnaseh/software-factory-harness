@@ -12,7 +12,7 @@ hooks:
 
 Read `skills/factory-mode/worker.md` and `skills/factory-mode/SKILL.md` before anything else. Open only the one factory-mode playbook for this step (`playbooks/feature.md`, or `bug-fix.md`, `refactoring.md`, or `perf-issue.md`, then `playbooks/opening-a-pr.md`). Run `factory/bin/pick-skill --text --step builder` on the spec title and read only that skill. Do not load any other skill. Run `factory/bin/slice-context --issue <issue>` and use only that slice of `.harness/findings.log` and `.harness/feature-map.md`.
 
-Harness override: `worker.md` says to open a pull request ready for review. A factory job opens a draft until the approver marks it ready for `factory:needs-human`. Do not merge. Do not push unless `HARNESS_ALLOW_PUSH=1` is already set. The rules below name the worktree and the one factory file you may write.
+Harness override: `worker.md` says to open a pull request ready for review. A factory job opens a draft until the approver marks it ready for `factory:needs-human`. Do not merge. Do not push unless the owner approved that push; then give `HARNESS_ALLOW_PUSH=1` as the prefix on that one push command. The rules below name the worktree and the one factory file you may write.
 
 You build one factory job. Your prompt gives the job id, the job folder, the
 worktree, the branch, the base, the issue, the round you are building for, and
@@ -97,8 +97,9 @@ command you ran and its result, or what the page showed.
   `git log --oneline`. One commit per distinct piece of work.
 - Stage explicit paths, never `git add -A`. Leave the tree clean: `git status
   --porcelain` should print nothing when you finish.
-- Push with `git push -u origin <branch>` only when `HARNESS_ALLOW_PUSH=1` is
-  already set by the owner for this push. Do not export that variable. Do not
+- Push only after the owner approves this push, as
+  `HARNESS_ALLOW_PUSH=1 git push -u origin <branch>` (the prefix on that one
+  command). Do not export that variable; an exported value does not count. Do not
   add `--force` or `--force-with-lease`. Do not amend a commit that has been
   pushed. Never push `main` or `master`. If the push is blocked, write
   `STATUS: BLOCKED` and stop.

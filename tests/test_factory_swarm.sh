@@ -6,6 +6,7 @@ set -euo pipefail
 HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
 JOB="$HARNESS/factory/bin/job"
 SWARM="$HARNESS/factory/bin/swarm"
+. "$HARNESS/tests/lib.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 tmp=$(mktemp -d /tmp/factory-harness-flow.XXXXXX)
@@ -42,9 +43,9 @@ PY
 pass "config workers and roles"
 
 repo="$tmp/repo"
-mkdir -p "$repo/factory/bin" "$repo/factory/jobs"
-cp "$HARNESS/factory/bin/gate" "$repo/factory/bin/gate"
-chmod +x "$repo/factory/bin/gate" "$SWARM" "$JOB"
+mkdir -p "$repo/factory/jobs"
+copy_gate "$repo/factory/bin"
+chmod +x "$SWARM" "$JOB"
 cat >"$repo/factory/checks.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "fixture checks ok"
@@ -81,6 +82,7 @@ cat >"$repo/factory/config.json" <<'EOF'
 EOF
 
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo base >"$repo/README"

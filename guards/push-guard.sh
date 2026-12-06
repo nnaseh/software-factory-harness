@@ -25,6 +25,19 @@ if printf '%s\n' "$scan" | grep -E -q -- '--yolo|--always-approve|--dangerously-
   block "blocked because the command includes a disallowed flag or a credential read."
 fi
 
+# git -c k=v exports GIT_CONFIG_PARAMETERS to this hook, so a core.hooksPath set on the command line shows here.
+for name in $(compgen -e); do
+  case "$name" in
+    GIT_CONFIG_PARAMETERS|GIT_CONFIG_KEY_*)
+      if grep -i -q 'core\.hookspath' <<<"${!name}"; then
+        block "push blocked because ${name} sets core.hooksPath."
+      fi
+      ;;
+  esac
+done
+
+# Scoping limit: a command prefix reaches this hook as plain env, so it cannot tell HARNESS_ALLOW_PUSH=1 git push
+# from an export; .claude/hooks/deny-dangerous.sh enforces the one-command prefix rule.
 if [[ "${HARNESS_ALLOW_PUSH:-}" != "1" ]]; then
   block "push blocked because HARNESS_ALLOW_PUSH is unset. A push is allowed only when HARNESS_ALLOW_PUSH=1 and the owner approved that push."
 fi

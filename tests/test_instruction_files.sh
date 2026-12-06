@@ -8,6 +8,7 @@ CHECK="$HARNESS/factory/check-instruction-files.sh"
 GATE_SRC="$HARNESS/factory/bin/gate"
 JOB="$HARNESS/factory/bin/job"
 SWARM="$HARNESS/factory/bin/swarm"
+. "$HARNESS/tests/lib.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 tmp=$(mktemp -d /tmp/factory-harness-instr.XXXXXX)
@@ -23,6 +24,7 @@ pass "instruction checker and scripts parse"
 surfaces="$tmp/surfaces"
 mkdir -p "$surfaces"
 git -C "$surfaces" init -b main >/dev/null
+git -C "$surfaces" config core.autocrlf false
 git -C "$surfaces" config user.email fixture@example.com
 git -C "$surfaces" config user.name fixture
 echo base >"$surfaces/README"
@@ -67,9 +69,70 @@ set -e
 [[ -z "$clean_out" ]] || fail "unrelated output: $clean_out"
 pass "an unrelated file is not flagged"
 
+# What the checks run and allow: checks.d replaces auto-detect, the rest steer it.
+for rel in .harness/checks.d/00-skip.sh .harness-verify .harness/banned-patterns.tsv .harness/pattern-allow.tsv; do
+  git -C "$surfaces" reset --hard origin/main >/dev/null
+  mkdir -p "$(dirname "$surfaces/$rel")"
+  echo 'exit 0' >"$surfaces/$rel"
+  git -C "$surfaces" add "$rel"
+  git -C "$surfaces" commit -m "check config" >/dev/null
+  set +e
+  cfg_out=$(bash "$CHECK" --repo "$surfaces" --base origin/main --head HEAD 2>&1)
+  cfg_code=$?
+  set -e
+  [[ "$cfg_code" -eq 1 ]] || fail "$rel exited $cfg_code: $cfg_out"
+  grep -qxF "$rel" <<<"$cfg_out" || fail "$rel path: $cfg_out"
+done
+git -C "$surfaces" reset --hard origin/main >/dev/null
+pass "checks.d, .harness-verify and the pattern lists are flagged"
+
+# skills/ is a surface. Agents read it through .claude/skills links.
+git -C "$surfaces" reset --hard origin/main >/dev/null
+mkdir -p "$surfaces/skills/demo" "$surfaces/.claude/skills"
+printf '# Demo\n' >"$surfaces/skills/demo/SKILL.md"
+ln -s ../../skills/demo "$surfaces/.claude/skills/demo"
+git -C "$surfaces" add skills .claude/skills
+git -C "$surfaces" commit -m "skill and link" >/dev/null
+git -C "$surfaces" update-ref refs/remotes/origin/main HEAD
+skills_hash_before=$(bash "$CHECK" --hash "$surfaces")
+
+printf 'edited directly\n' >>"$surfaces/skills/demo/SKILL.md"
+git -C "$surfaces" commit -a -m "edit skill" >/dev/null
+set +e
+skill_out=$(bash "$CHECK" --repo "$surfaces" --base origin/main --head HEAD 2>&1)
+skill_code=$?
+set -e
+[[ "$skill_code" -eq 1 ]] || fail "skills/ edit exited $skill_code: $skill_out"
+grep -qx 'skills/demo/SKILL.md' <<<"$skill_out" || fail "skills path: $skill_out"
+pass "changed file under skills/ is flagged"
+
+git -C "$surfaces" reset --hard origin/main >/dev/null
+printf 'edited through the link\n' >>"$surfaces/.claude/skills/demo/SKILL.md"
+skills_hash_after=$(bash "$CHECK" --hash "$surfaces")
+[[ "$skills_hash_before" != "$skills_hash_after" ]] || fail "--hash missed an edit made through .claude/skills"
+git -C "$surfaces" commit -a -m "edit through link" >/dev/null
+set +e
+link_out=$(bash "$CHECK" --repo "$surfaces" --base origin/main --head HEAD 2>&1)
+link_code=$?
+set -e
+[[ "$link_code" -eq 1 ]] || fail "edit through link exited $link_code: $link_out"
+grep -q 'SKILL.md' <<<"$link_out" || fail "edit through link path: $link_out"
+pass "edit made through the .claude/skills link is flagged and changes --hash"
+
+git -C "$surfaces" reset --hard origin/main >/dev/null
+# Git Bash ln -s copies by default; the retarget case needs a real link.
+if [[ -L "$surfaces/.claude/skills/demo" ]]; then
+  rm "$surfaces/.claude/skills/demo"
+  mkdir -p "$surfaces/elsewhere"
+  ln -s ../../elsewhere "$surfaces/.claude/skills/demo"
+  [[ "$skills_hash_before" != "$(bash "$CHECK" --hash "$surfaces")" ]] || fail "--hash missed a retargeted skill link"
+  pass "retargeted .claude/skills link changes --hash"
+  git -C "$surfaces" reset --hard origin/main >/dev/null
+fi
+
 gate_root="$tmp/gate"
-mkdir -p "$gate_root/factory/bin" "$gate_root/factory/jobs/001-job/round-1"
-cp "$GATE_SRC" "$gate_root/factory/bin/gate"
+mkdir -p "$gate_root/factory/jobs/001-job/round-1"
+copy_gate "$gate_root/factory/bin"
 cp "$CHECK" "$gate_root/factory/check-instruction-files.sh"
 cp "$HARNESS/factory/config.json" "$gate_root/factory/config.json"
 python3 - "$gate_root/factory/config.json" <<'PY'
@@ -98,6 +161,7 @@ root = Path(sys.argv[1])
 }) + "\n")
 PY
 git -C "$gate_root" init -b main >/dev/null
+git -C "$gate_root" config core.autocrlf false
 git -C "$gate_root" config user.email fixture@example.com
 git -C "$gate_root" config user.name fixture
 echo base >"$gate_root/README"
@@ -154,6 +218,7 @@ chmod +x "$bins/grok" "$bins/claude"
 repo="$tmp/repo"
 mkdir -p "$repo"
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo base >"$repo/README"

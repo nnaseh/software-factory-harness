@@ -30,6 +30,7 @@ path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 PY
 
 git -C "$repo" init -b main >/dev/null
+git -C "$repo" config core.autocrlf false
 git -C "$repo" config user.email fixture@example.com
 git -C "$repo" config user.name fixture
 echo base >"$repo/README"

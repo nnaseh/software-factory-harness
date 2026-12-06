@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Scan files against .harness/banned-patterns.tsv.
 # Default: changed files in the diff against the base branch. Exit 1 on a match.
+# The base is HARNESS_BASE_BRANCH, else factory/config.json base_branch, else main;
+# <base> or origin/<base> must resolve. With neither and at most one commit, every
+# tracked file is scanned; with neither and more history, it fails and says so.
 # HARNESS_PATTERN_SCAN=all: every tracked file, list only, exit 0. Read-only.
+# Inline exception: a comment `harness-allow: <reason>` on the line or the line before
+# (see marker_state). It covers one banned pattern; a line matching several still fails.
 set -euo pipefail
 
 mode="${HARNESS_PATTERN_SCAN:-diff}"
@@ -17,7 +22,7 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 root=$(git rev-parse --show-toplevel)
-cd "$root"
+cd "${root%$'\r'}"
 
 if [[ ! -f "$patterns" ]]; then
   echo "check-patterns: missing $patterns" >&2
@@ -33,16 +38,27 @@ else
   base="${HARNESS_BASE_BRANCH:-}"
   if [[ -z "$base" && -f factory/config.json ]]; then
     base=$(python3 -c 'import json; print(json.load(open("factory/config.json")).get("base_branch") or "main")')
+    # Windows Python ends lines with \r\n; command substitution keeps the \r.
+    base=${base//$'\r'/}
   fi
   [[ -n "$base" ]] || base=main
   if git rev-parse --verify --quiet "$base" >/dev/null; then
-    diffbase="$base"
+    git diff --name-only --diff-filter=ACMR "${base}...HEAD" >"$filelist" || true
   elif git rev-parse --verify --quiet "origin/$base" >/dev/null; then
-    diffbase="origin/$base"
+    git diff --name-only --diff-filter=ACMR "origin/${base}...HEAD" >"$filelist" || true
+  elif [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == true* ]]; then
+    # A shallow clone hides HEAD^, so "one commit" cannot be told from "history cut off".
+    echo "check-patterns: base branch '$base' not found in this shallow clone (neither $base nor origin/$base resolves)." >&2
+    echo "check-patterns: fetch the base, e.g. git fetch --deepen=50 origin $base, or set HARNESS_BASE_BRANCH." >&2
+    exit 1
+  elif ! git rev-parse --verify --quiet "HEAD^" >/dev/null; then
+    # No base and at most one commit: everything tracked is new, so scan it all.
+    git ls-files >"$filelist"
   else
-    exit 0
+    echo "check-patterns: base branch '$base' not found (neither $base nor origin/$base resolves)." >&2
+    echo "check-patterns: set HARNESS_BASE_BRANCH or base_branch in factory/config.json to the branch this one is compared with." >&2
+    exit 1
   fi
-  git diff --name-only --diff-filter=ACMR "${diffbase}...HEAD" >"$filelist" || true
 fi
 
 matches_glob() {
@@ -63,6 +79,7 @@ if [[ -f "$allow_file" ]]; then
   n=0
   while IFS= read -r arow || [[ -n "$arow" ]]; do
     n=$((n + 1))
+    arow=${arow%$'\r'}
     [[ -z "$arow" || "$arow" == \#* ]] && continue
     a_pat="${arow%%$'\t'*}"
     a_rest="${arow#*$'\t'}"
@@ -93,18 +110,60 @@ is_allowed() { # regex message path
   return 1
 }
 
-# Echo "ok" if the text has an inline marker with a reason, "noreason" if the marker has none.
+# Inline exception: a comment `harness-allow: <reason>` on the matching line or the line before.
+# marker_state TEXT REGEX echoes "ok" when TEXT holds a valid marker for REGEX, nothing when it
+# has no marker, else why the marker is void: notcomment, noreason or codereason.
+# A marker counts only as a comment: its leader (#, //, /*, <!-- or --) starts the line or follows
+# a space, and the code before it has balanced quotes, so a marker inside a string, identifier or
+# URL is not one. The reason ends at the comment's closer and must not be the banned code.
 marker_state() {
-  local rest
+  local before after pre leader="" l q n reason
   [[ "$1" == *harness-allow:* ]] || return 0
-  rest="${1#*harness-allow:}"
-  rest="${rest//\*\//}"
-  rest="${rest//-->/}"
-  if has_text "$rest"; then echo ok; else echo noreason; fi
+  before="${1%%harness-allow:*}"
+  after="${1#*harness-allow:}"
+  before="${before%"${before##*[![:space:]]}"}"
+  for l in '<!--' '/*' '//' '#' '--'; do
+    if [[ "$before" == *"$l" ]]; then leader="$l"; break; fi
+  done
+  pre="${before%"$leader"}"
+  if [[ -z "$leader" ]] || [[ -n "$pre" && "$pre" != *[[:space:]] ]]; then echo notcomment; return 0; fi
+  pre="${pre//\\?/}"  # an escaped quote (\") does not open or close a string
+  for q in '"' "'" '`'; do
+    n=${pre//[!$q]/}
+    [[ $(( ${#n} % 2 )) -eq 0 ]] || { echo notcomment; return 0; }
+  done
+  reason="$after"
+  case "$leader" in
+    '/*') reason="${after%%\*/*}" ;;
+    '<!--') reason="${after%%-->*}" ;;
+  esac
+  reason="${reason//\*\//}"
+  reason="${reason//-->/}"
+  # The reason needs an ASCII letter. [[:alpha:]] is locale-dependent: Git Bash without a UTF-8
+  # locale counts the bytes of a dash (U+2014) as letters, so punctuation passed as a reason.
+  [[ "$reason" =~ [abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ] ]] || { echo noreason; return 0; }
+  grep -qE -e "$2" <<<"$reason" && { echo codereason; return 0; }
+  echo ok
+}
+
+# How many banned rows match TEXT. A marker covers one pattern, so a line matching several fails.
+regexes=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line=${line%$'\r'}
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  regexes="$regexes${line%%$'\t'*}"$'\n'
+done <"$patterns"
+pattern_hits() {
+  local r c=0
+  while IFS= read -r r; do
+    [[ -n "$r" ]] && grep -qE -e "$r" <<<"$1" && c=$((c + 1))
+  done <<<"$regexes"
+  echo "$c"
 }
 
 fail=0
 while IFS= read -r line || [[ -n "$line" ]]; do
+  line=${line%$'\r'}
   [[ -z "$line" || "$line" == \#* ]] && continue
   regex="${line%%$'\t'*}"
   rest="${line#*$'\t'}"
@@ -115,6 +174,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     exit 1
   fi
   while IFS= read -r path; do
+    path=${path%$'\r'}
     [[ -z "$path" || "$path" == ".harness/banned-patterns.tsv" || "$path" == ".harness/pattern-allow.tsv" ]] && continue
     [[ -f "$path" ]] || continue
     matches_glob "$path" "$glob" || continue
@@ -132,13 +192,20 @@ while IFS= read -r line || [[ -n "$line" ]]; do
       while IFS= read -r hit; do
         lineno="${hit%%:*}"
         is_allowed "$regex" "$message" "$path" && continue
-        state=$(marker_state "${hit#*:}")
-        if [[ -z "$state" && "$lineno" -gt 1 ]]; then
-          state=$(marker_state "$(sed -n "$((lineno - 1))p" <"$path")")
+        state=$(marker_state "${hit#*:}" "$regex")
+        if [[ "$state" != "ok" && "$lineno" -gt 1 ]]; then
+          prev=$(marker_state "$(sed -n "$((lineno - 1))p" <"$path")" "$regex")
+          [[ "$prev" == "ok" || -z "$state" ]] && state="$prev"
         fi
+        [[ "$state" == "ok" && "$(pattern_hits "${hit#*:}")" -gt 1 ]] && state=many
         [[ "$state" == "ok" ]] && continue
-        note=""
-        [[ "$state" == "noreason" ]] && note=" (harness-allow marker ignored: it needs a reason after the colon)"
+        case "$state" in
+          noreason) note=" (harness-allow marker ignored: it needs a reason after the colon)" ;;
+          codereason) note=" (harness-allow marker ignored: its reason is the banned code, not a reason)" ;;
+          notcomment) note=" (harness-allow marker ignored: it must be a comment, after #, //, /*, <!-- or --, outside any string; if the line has an odd quote or apostrophe, put the marker on a comment-only line before it)" ;;
+          many) note=" (harness-allow marker ignored: it covers one banned pattern and this line matches several; split the line)" ;;
+          *) note="" ;;
+        esac
         if [[ "$mode" == "all" ]]; then
           printf 'pattern-debt: %s:%s: %s%s\n' "$path" "$lineno" "$message" "$note"
         else

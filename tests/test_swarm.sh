@@ -7,7 +7,7 @@ HARNESS=$(cd -P "$(dirname "$0")/.." && pwd)
 HEALTH="$HARNESS/factory/swarm-health.sh"
 REPLAY="$HARNESS/factory/replay.sh"
 PICK="$HARNESS/factory/bin/pick-skill"
-GATE_SRC="$HARNESS/factory/bin/gate"
+. "$HARNESS/tests/lib.sh"
 export PYTHONDONTWRITEBYTECODE=1
 
 tmp=$(mktemp -d /tmp/factory-harness-swarm.XXXXXX)
@@ -185,7 +185,7 @@ make_gate() {
   local flag="$2"
   local body="$3"
   mkdir -p "$root/factory/bin" "$root/factory/jobs/001-job/round-1"
-  cp "$GATE_SRC" "$root/factory/bin/gate"
+  copy_gate "$root/factory/bin"
   python3 - "$root" "$flag" <<'PY'
 import json, sys
 root, flag = sys.argv[1], sys.argv[2] == "on"
@@ -197,6 +197,7 @@ PY
   printf '%s\n' "$body" >"$root/factory/checks.sh"
   chmod +x "$root/factory/checks.sh" "$root/factory/bin/gate"
   git -C "$root" init -b main >/dev/null
+  git -C "$root" config core.autocrlf false
   git -C "$root" config user.email fixture@example.com
   git -C "$root" config user.name fixture
   git -C "$root" add factory
@@ -325,6 +326,7 @@ repeated	2026-11-22T00:00:02Z	review	second
 EOF
 sum_before=$(cksum "$replay_repo/findings.log")
 git -C "$replay_repo" init -b main >/dev/null
+git -C "$replay_repo" config core.autocrlf false
 git -C "$replay_repo" config user.email fixture@example.com
 git -C "$replay_repo" config user.name fixture
 echo fixture >"$replay_repo/README"
@@ -423,5 +425,72 @@ grep -q '^selected: tdd$' <<<"$signal" || fail "pack overrode the failing-test s
 real=$(python3 "$PICK" --text "test-first bugfix with a failing test" | tr -d '\r')
 grep -q '^selected: tdd$' <<<"$real" || fail "real tree no longer selects tdd: $real"
 pass "pick-skill prefers the active pack and keeps strong matches"
+
+# Swarm drops token and API-key variables from each child CLI's environment (by
+# design: each CLI uses its own subscription login) and never writes the values.
+SWARM="$HARNESS/factory/bin/swarm"
+grep -q 'No token is read or logged' "$HARNESS/README.md" || fail "README does not document the swarm token strip"
+grep -q 'CLAUDE_CODE_OAUTH_TOKEN' "$HARNESS/README.md" || fail "README does not name CLAUDE_CODE_OAUTH_TOKEN"
+grep -q 'No token is read or logged' "$HARNESS/factory/GUARDRAILS.md" || fail "GUARDRAILS does not document the swarm token strip"
+grep -q 'CLAUDE_CODE_OAUTH_TOKEN' "$HARNESS/factory/GUARDRAILS.md" || fail "GUARDRAILS does not name CLAUDE_CODE_OAUTH_TOKEN"
+grep -A4 '^def child_env' "$SWARM" | grep -q 'No token is read or logged' || fail "child_env has no strip comment"
+pass "token strip is documented in README, GUARDRAILS and at the strip site"
+
+env_bins="$tmp/env-bins"
+mkdir -p "$env_bins"
+for cli in grok claude; do
+  cat >"$env_bins/$cli" <<'EOF'
+#!/bin/sh
+python3 -c 'import json, os; from pathlib import Path; Path("child-env.json").write_text(json.dumps(dict(os.environ)))'
+EOF
+  chmod +x "$env_bins/$cli"
+done
+env_repo="$tmp/env-repo"
+mkdir -p "$env_repo"
+git -C "$env_repo" init -b main >/dev/null
+git -C "$env_repo" config core.autocrlf false
+git -C "$env_repo" config user.email fixture@example.com
+git -C "$env_repo" config user.name fixture
+echo base >"$env_repo/README"
+git -C "$env_repo" add README
+git -C "$env_repo" commit -m "base" >/dev/null
+cat >"$tmp/env-config.json" <<'EOF'
+{
+  "exploration": 0.5,
+  "workers": {
+    "grok": {"roles": {"manager": "opus", "implement": "sonnet", "review": "haiku"}},
+    "claude": {"roles": {"manager": "opus", "implement": "sonnet", "review": "haiku"}}
+  },
+  "swarm_health": {"entropy_min": 0.5, "error_propagation_max": 0.0, "hypothesis_diversity_min": 0.5, "selection_pressure_max": 0.6, "replication_min": 1.0}
+}
+EOF
+cat >"$tmp/env-tasks.json" <<'EOF'
+{"tasks": [
+  {"id": "t1", "prompt": "read the fixture", "hypothesis": "h1", "area": "api", "skill": "tdd"},
+  {"id": "t2", "prompt": "read the other fixture", "hypothesis": "h2", "area": "ui", "skill": "tdd"}
+]}
+EOF
+env_run="$tmp/env-run"
+python3 "$SWARM" plan --repo "$env_repo" --tasks "$tmp/env-tasks.json" --out "$env_run" --config "$tmp/env-config.json" >/dev/null
+printf 'APPROVED\n' | python3 "$SWARM" approve-plan --run "$env_run" >/dev/null
+dummy=DUMMY-NOT-A-SECRET-7f3a
+set +e
+env_out=$(CLAUDE_CODE_OAUTH_TOKEN="$dummy-oauth" ANTHROPIC_API_KEY="$dummy-anthropic" OPENAI_API_KEY="$dummy-openai" ANTHROPIC_AUTH_TOKEN="$dummy-auth" python3 "$SWARM" run --run "$env_run" --bin-dir "$env_bins" 2>&1)
+env_code=$?
+set -e
+[[ "$env_code" -eq 0 ]] || fail "swarm env run exited $env_code: $env_out"
+grep -q "$dummy" <<<"$env_out" && fail "swarm printed a dummy token value"
+python3 - "$env_run" <<'PY'
+import json, sys
+from pathlib import Path
+state = json.loads((Path(sys.argv[1]) / "state.json").read_text(encoding="utf-8"))
+for task in state["tasks"]:
+    env = json.loads((Path(task["worktree"]) / "child-env.json").read_text(encoding="utf-8"))
+    for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        assert name not in env, (task["id"], name)
+    assert env.get("FACTORY_SWARM_CHILD") == "1", task["id"]
+PY
+grep -r -l -F "$dummy" "$env_run" "$env_repo" && fail "a dummy token value was written under the run or repo"
+pass "swarm strips token and API-key variables from the child env and never writes their values"
 
 echo "ALL PASS"
